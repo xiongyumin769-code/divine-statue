@@ -9,3 +9,10 @@ record.mjs
 *.png
 *.jpg
 *.wav
+
+!tex/*.png
+record3.mjs
+make_audio.py
+gen_voice.py
+prep_assets.py
+assets/
