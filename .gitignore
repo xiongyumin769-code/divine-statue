@@ -1,0 +1,11 @@
+node_modules/
+package.json
+package-lock.json
+shot.mjs
+shots.mjs
+rtcheck.mjs
+record.mjs
+*.mp4
+*.png
+*.jpg
+*.wav
