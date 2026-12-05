@@ -3,32 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#05040a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b0814' stroke='%23f6c87a' stroke-width='3'/%3E%3Cpath d='M32 8L36 44L32 56L28 44Z' fill='%23ffe6b0'/%3E%3Cpath d='M20 42H44' stroke='%23f6c87a' stroke-width='3'/%3E%3C/svg%3E">
-<title>神祇 · 万剑归宗</title>
+<meta name="theme-color" content="#04080d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23051017' stroke='%23e8c478' stroke-width='2.5'/%3E%3Cpath d='M32 7L35.5 44L32 57L28.5 44Z' fill='%2358e6a8'/%3E%3Cpath d='M20 43H44' stroke='%23f3d285' stroke-width='2.8'/%3E%3C/svg%3E">
+<title>神女</title>
 <style>
-  html,body{margin:0;height:100%;background:#05040a;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#04080d;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   #app,#app canvas{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block}
-  .ui{position:fixed;pointer-events:none;color:#f6e7c6;font-family:"STKaiti","KaiTi","Kaiti SC","STSong","Songti SC","Noto Serif SC","Source Han Serif SC",serif;text-shadow:0 0 14px rgba(255,170,80,.65),0 0 2px rgba(0,0,0,.8)}
-  #title{top:calc(env(safe-area-inset-top) + 3.5vh);left:0;right:0;text-align:center}
-  #title h1{margin:0;font-size:clamp(30px,5.2vw,62px);letter-spacing:.7em;padding-left:.7em;font-weight:400}
-  #title p{margin:.5em 0 0;font-size:clamp(11px,1.5vw,16px);letter-spacing:.55em;padding-left:.55em;opacity:.72}
-  #caption{left:0;right:0;bottom:21vh;text-align:center;font-size:clamp(22px,3.8vw,46px);letter-spacing:.45em;padding-left:.45em;opacity:0;white-space:nowrap}
-  #hint{left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 16px);text-align:center;font-size:clamp(11px,1.3vw,14px);letter-spacing:.18em;opacity:.7;padding:0 12px}
-  #btns{position:fixed;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 52px);display:flex;flex-direction:column;gap:10px;z-index:5}
-  #btns button{font:inherit;font-family:"STKaiti","KaiTi","Kaiti SC","Songti SC",serif;font-size:15px;letter-spacing:.3em;padding:9px 10px 9px 16px;color:#f6e7c6;background:rgba(20,14,30,.42);border:1px solid rgba(255,206,130,.55);border-radius:22px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 0 14px rgba(255,170,80,.25),inset 0 0 10px rgba(255,170,80,.12);cursor:pointer}
-  #btns button.off{opacity:.45}
-  #btns button:active{transform:scale(.96)}
-  #tap{position:fixed;left:0;top:0;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;border:2px solid rgba(255,226,160,.95);box-shadow:0 0 22px rgba(255,180,80,.9),inset 0 0 22px rgba(255,180,80,.7);opacity:0;pointer-events:none;z-index:6}
-  #tap::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:rgba(255,240,200,.95);box-shadow:0 0 16px #ffb050}
-  #loader{position:fixed;inset:0;background:#05040a;display:flex;align-items:center;justify-content:center;z-index:10;transition:opacity 1.4s ease}
-  #loader span{color:#f0dcb0;font-family:"STKaiti","KaiTi","Songti SC",serif;font-size:20px;letter-spacing:.8em;text-shadow:0 0 16px rgba(255,170,80,.8);animation:breathe 2s ease-in-out infinite}
-  @keyframes breathe{0%,100%{opacity:.35}50%{opacity:1}}
-  @media (max-width:600px){
-    #caption{bottom:29vh;font-size:clamp(18px,5.2vw,26px);letter-spacing:.26em;padding-left:.26em}
-    #btns{bottom:calc(env(safe-area-inset-bottom) + 56px);right:10px;gap:8px}
-    #btns button{font-size:13px;letter-spacing:.22em;padding:7px 9px 7px 13px}
-  }
+  #tap{position:fixed;left:0;top:0;width:86px;height:86px;margin:-43px 0 0 -43px;border-radius:50%;border:1.5px solid rgba(170,245,215,.9);box-shadow:0 0 22px rgba(255,210,120,.85),inset 0 0 18px rgba(90,230,175,.65);opacity:0;pointer-events:none;z-index:5}
+  #tap::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:rgba(255,245,215,.95);box-shadow:0 0 14px #6cf0b8}
+  #veil{position:fixed;inset:0;background:#04080d;pointer-events:none;z-index:9;transition:opacity 1.3s ease}
 </style>
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
@@ -36,12 +19,8 @@
 </head>
 <body>
 <div id="app"></div>
-<div id="title" class="ui"><h1>神 祇</h1><p>太初剑神 · 万古石封</p></div>
-<div id="caption" class="ui"></div>
-<div id="hint" class="ui">拖动旋转视角 · 双指/滚轮缩放 · 点击神像唤醒真身 · 点击大地泛起神纹 · 点击苍穹引落剑光</div>
-<div id="btns"><button id="bAwake">唤 醒</button><button id="bRotate">环 绕</button><button id="bSound">声 音</button></div>
 <div id="tap"></div>
-<div id="loader"><span>神 像 苏 醒 中</span></div>
+<div id="veil"></div>
 <script type="module" src="./main.js"></script>
 </body>
 </html>
