@@ -19,3 +19,7 @@ assets/
 
 _models/
 make_depth.py
+
+_v2_main.js
+_v2.html
+_part_*.js

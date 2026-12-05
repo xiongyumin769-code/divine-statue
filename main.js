@@ -1,16 +1,17 @@
-import * as THREE from 'three';
+﻿import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildGoddess } from './goddess.js?v=5';
 
 /* =====================================================================
    莲华元君 · 3D 立体版
    神女：深度估计浮雕（前后双壳，可 360° 环绕）
    场景：真 3D 大地 / 废墟 / 浮岛 / 金莲台 / 云海 / 天穹
    ===================================================================== */
-const V = 'v=4';
+const V = 'v=5';
 const params = new URLSearchParams(location.search);
 const CAPTURE = params.has('capture');
 const DEBUG_T = params.has('t') ? parseFloat(params.get('t')) : null;
@@ -41,7 +42,7 @@ scene.environmentIntensity = 0.35;
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth * (isMobile ? 0.5 : 1), innerHeight * (isMobile ? 0.5 : 1)), 0.4, 0.5, 0.92);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth * (isMobile ? 0.5 : 1), innerHeight * (isMobile ? 0.5 : 1)), 0.4, 0.5, 0.95);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -62,13 +63,8 @@ vec3 hue(float h){ return clamp(abs(mod(h*6.0+vec3(0,4,2),6.0)-3.0)-1.0,0.0,1.0)
 const loader = new THREE.TextureLoader();
 const loadTex = (u, srgb = true) => new Promise((res, rej) => loader.load(`${u}?${V}`, t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; res(t); }, undefined, rej));
 const loadImg = u => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = `${u}?${V}`; });
-const meta = await (await fetch(`tex/meta.json?${V}`)).json();
-const [tSky, tGod, tStone, tBack, tBackStone, tDep, tBackDep, tGround, tRock, imgGod, imgDep, imgSky] = await Promise.all([
-  loadTex('tex/sky.webp'), loadTex('tex/goddess.webp'), loadTex('tex/goddess_stone.webp'),
-  loadTex('tex/goddess_back.webp'), loadTex('tex/goddess_back_stone.webp'),
-  loadTex('tex/goddess_depth.png', false), loadTex('tex/goddess_back_depth.png', false),
-  loadTex('tex/ground_tile.webp'), loadTex('tex/rock_tile.webp'),
-  loadImg('tex/goddess.webp'), loadImg('tex/goddess_depth.png'), loadImg('tex/sky.webp'),
+const [tSky, tGround, tRock, imgSky] = await Promise.all([
+  loadTex('tex/sky.webp'), loadTex('tex/ground_tile.webp'), loadTex('tex/rock_tile.webp'), loadImg('tex/sky.webp'),
 ]);
 function sampler(img, w) {
   const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * img.height / img.width);
@@ -76,10 +72,7 @@ function sampler(img, w) {
   const d = x.getImageData(0, 0, c.width, c.height).data;
   return (u, v, ch = 3) => { const px = clamp(Math.floor(u * c.width), 0, c.width - 1), py = clamp(Math.floor(v * c.height), 0, c.height - 1); return d[(py * c.width + px) * 4 + ch] / 255; };
 }
-const alphaAt = sampler(imgGod, 200);
-const depthAt = sampler(imgDep, 192);
 const skyAt = sampler(imgSky, 64);
-// 地平雾色：取天空图底部平均色
 const fogCol = new THREE.Color();
 { let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < 64; i++) for (const v of [0.9, 0.95, 0.99]) { r += skyAt(i / 64, v, 0); g += skyAt(i / 64, v, 1); b += skyAt(i / 64, v, 2); n++; }
   fogCol.setRGB(r / n, g / n, b / n, THREE.SRGBColorSpace).multiplyScalar(0.5); }
@@ -88,25 +81,10 @@ scene.fog = new THREE.FogExp2(fogCol, 0.00022);
 scene.background = fogCol;
 
 /* ---------------- 全局 uniforms ---------------- */
-const GM = meta.goddess;
-const gAspect = GM.w / GM.h;
-const GH = 200, GW = GH * gAspect;
-const G_BOT = 21;                        // 画面底边（雾化衣摆）所在高度
-const gCY = G_BOT + GH / 2;
-const TH_F = GW * 0.2, TH_B = GW * 0.16; // 前/后浮雕厚度
-const ORB = GM.orb || [0.522, 0.281];
-const STAFF = Array.isArray(GM.staff && GM.staff[0]) ? GM.staff : [[0.257, 0.548], [0.236, 0.965]];
-const uvW = (u, v, side = 1) => {
-  const d = depthAt(u, v, 0);
-  return new V3((u - 0.5) * GW * side, gCY + (0.5 - v) * GH, side * d * (side > 0 ? TH_F : TH_B));
-};
-const orbW = uvW(ORB[0], ORB[1]); orbW.z += 5;
-
 const S = {
   uTime: { value: 0 }, uReveal: { value: 0 }, uCrack: { value: 0 }, uGlow: { value: 0 }, uHover: { value: 0 },
-  uWind: { value: 0 }, uFlash: { value: 0 }, uAspect: { value: gAspect },
+  uWind: { value: 0 }, uFlash: { value: 0 },
 };
-
 /* ---------------- 天穹 ---------------- */
 const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), new THREE.ShaderMaterial({
   uniforms: { map: { value: tSky }, uTop: { value: skyTop }, uFog: { value: fogCol }, uGold: S.uGlow, uFlash: S.uFlash },
@@ -118,7 +96,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), new THREE.Sha
       vec3 c=texture2D(map,vec2(u,1.0-clamp(v,0.001,0.999))).rgb;
       c=mix(c,uTop,smoothstep(0.92,1.35,v));
       c=mix(uFog,c,smoothstep(-0.02,0.06,v));
-      c*=0.95+uGold*0.12+uFlash*0.35;
+      c*=0.86+uFlash*0.3;
       gl_FragColor=vec4(c,1.0); }`,
   side: THREE.BackSide, depthWrite: false, fog: false,
 }));
@@ -130,7 +108,7 @@ scene.add(sky);
 const hemi = new THREE.HemisphereLight(0x9aa0aa, 0x2a2420, 1.1); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffd8a0, 2.2); sun.position.set(-150, 500, -900); scene.add(sun);
 const fill = new THREE.DirectionalLight(0x8a96aa, 0.5); fill.position.set(300, 200, 700); scene.add(fill);
-const divine = new THREE.PointLight(0x7dffb0, 0, 900, 1.2); divine.position.copy(orbW); scene.add(divine);
+const divine = new THREE.PointLight(0x7dffb0, 0, 900, 1.2); divine.position.set(0, 180, 20); scene.add(divine);
 
 /* ---------------- 大地 ---------------- */
 for (const t of [tGround, tRock]) { t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; }
@@ -242,235 +220,116 @@ for (let i = 0; i < 11; i++) {
   env.add(g); islands.push(g);
 }
 
-/* ---------------- 万灵金莲台 ---------------- */
-const goldMat = new THREE.MeshStandardMaterial({ color: 0xe0ac55, metalness: 0.75, roughness: 0.32, emissive: 0x8a5418, emissiveIntensity: 0.6, side: THREE.DoubleSide });
-function petalGeo(len, wid, cup) {
-  const g = new THREE.PlaneGeometry(1, 1, 10, 16); const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) * 2, v = p.getY(i) + 0.5;           // x∈[-1,1], v∈[0,1]
-    const w = Math.pow(Math.sin(Math.PI * Math.min(1, v * 1.05)), 0.75) * (1 - Math.pow(v, 6) * 0.9);
-    const px = x * w * wid * 0.5;
-    const pz = cup * (1 - x * x) * w * wid * 0.25 + Math.pow(v, 2) * len * 0.12;
-    p.setXYZ(i, px, v * len, pz);
-  }
-  g.computeVertexNormals(); return g;
-}
-const lotus = new THREE.Group();
-const LY = 14;
-[[20, 62, 34, 1.15, 34], [16, 54, 30, 0.8, 26], [12, 44, 26, 0.45, 18], [9, 34, 20, 0.2, 10]].forEach(([n, len, wid, tilt, r], ring) => {
-  const g = petalGeo(len, wid, 0.9);
-  for (let i = 0; i < n; i++) {
-    const a = (i + ring * 0.5) / n * TAU;
-    const m = new THREE.Mesh(g, goldMat);
-    m.position.set(Math.sin(a) * r, LY + ring * 2, Math.cos(a) * r);
-    m.rotation.order = 'YXZ'; m.rotation.y = a; m.rotation.x = tilt;
-    lotus.add(m);
-  }
-});
-const pod = new THREE.Mesh(new THREE.CylinderGeometry(30, 26, 8, 40), goldMat); pod.position.y = LY + 4; lotus.add(pod);
-[[95, 8, 4], [82, 8, 12]].forEach(([r, h, y]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 4, h, 8), darkRock); m.position.y = y; lotus.add(m); });
-scene.add(lotus);
+/* ---------------- 莲华元君：程序化精雕 3D 神女 ---------------- */
+const GU = {
+  uTime: S.uTime, uCrack: S.uCrack, uReveal: S.uReveal, uDivine: S.uGlow, uFlash: S.uFlash, uHover: S.uHover, uWind: S.uWind,
+  uSunDir: { value: new V3(0.45, 0.62, 0.66).normalize() }, uSunCol: { value: new V3(1.0, 0.9, 0.78) },
+  uSkyCol: { value: new V3(0.46, 0.48, 0.52) }, uGroundCol: { value: new V3(0.17, 0.15, 0.13) },
+  uRimCol: { value: new V3(0.75, 0.62, 0.42) }, uFogCol: { value: new V3(fogCol.r, fogCol.g, fogCol.b) }, uFogDensity: { value: 0.00022 },
+};
+const G = buildGoddess({ uniforms: GU, scale: 1.42 });
+scene.add(G.root);
+G.update(-1, 0, 0);
 
-/* ---------------- 神女：深度浮雕双壳 ---------------- */
-const godVert = /* glsl */`
-  uniform sampler2D tDep,tDepB; uniform float uTime,uWind,uReveal,uBack,uTh,uW,uH;
-  varying vec2 vUv; varying vec3 vN; varying vec3 vWP;
-  float D(vec2 uv){ vec2 fu=uBack>0.5?vec2(1.0-uv.x,uv.y):uv; float df=texture2D(tDep,fu).r;
-    if(uBack>0.5){ float db=texture2D(tDepB,uv).r; return mix(df,db,0.5)*step(0.02,df); } return df; }
-  void main(){
-    vUv=uv; vec3 p=position;
-    float d=D(uv);
-    p.z+=d*uTh;
-    float e=1.0/256.0;
-    float dx=D(uv+vec2(e,0.0))-D(uv-vec2(e,0.0)), dy=D(uv+vec2(0.0,e))-D(uv-vec2(0.0,e));
-    vec3 n=normalize(vec3(-dx*uTh/(2.0*e*uW),-dy*uTh/(2.0*e*uH),1.0));
-    // 衣袂长发随风
-    float edge=1.0-smoothstep(0.1,0.6,d);
-    float low=smoothstep(0.4,1.0,1.0-uv.y)*0.0+smoothstep(0.55,0.0,uv.y)+0.3;
-    float side=smoothstep(0.08,0.5,abs(uv.x-0.5));
-    float w=uWind*uReveal*edge*low*(0.4+side);
-    p.x+=sin(uTime*0.9+uv.y*7.0+uv.x*3.0)*w*3.0;
-    p.z+=sin(uTime*1.3+uv.y*9.0)*w*4.0;
-    p.y+=sin(uTime*0.5)*0.8*uReveal;
-    vec4 wp=modelMatrix*vec4(p,1.0); vWP=wp.xyz;
-    vN=normalize(mat3(modelMatrix)*n);
-    gl_Position=projectionMatrix*viewMatrix*wp;
-  }`;
-const godFrag = /* glsl */`
-  uniform sampler2D tTrue,tStone,tRef; uniform float uTime,uReveal,uCrack,uGlow,uHover,uFlash,uAspect,uBack; uniform vec2 uOrbP;
-  uniform vec3 uSunDir,uCam;
-  varying vec2 vUv; varying vec3 vN; varying vec3 vWP;
-  ${NOISE}
-  vec4 despill(vec4 c){ float mg=min(c.r,c.b)-c.g; if(mg>0.0) c.rb-=mg; return c; }
-  void main(){
-    vec2 ru=uBack>0.5?vec2(1.0-vUv.x,vUv.y):vUv;
-    float A=texture2D(tRef,ru).a;                     // 轮廓以正面为准
-    if(A<0.45) discard;
-    vec4 tc=despill(texture2D(tTrue,vUv)), sc=despill(texture2D(tStone,vUv));
-    if(uBack>0.5){ vec4 fr=despill(texture2D(tRef,ru)); tc.rgb=mix(fr.rgb*0.55,tc.rgb,smoothstep(0.2,0.6,tc.a)); sc.rgb=mix(vec3(0.33,0.38,0.37),sc.rgb,smoothstep(0.2,0.6,sc.a)); }
-    vec2 q=vec2(vUv.x*uAspect,vUv.y);
-    float dist=length((vUv-uOrbP)*vec2(uAspect,1.0));
-    float n=fbm(q*7.0);
-    float front=uReveal*1.35-(dist*0.95+n*0.38);
-    float m=smoothstep(-0.03,0.03,front);
-    float e=vedge(q*16.0+n*1.5), e2=vedge(q*42.0+3.1);
-    float grow=uCrack*1.4-(dist*0.8+fbm(q*3.0)*0.5);
-    float crack=(1.0-smoothstep(0.0,0.045,e))*smoothstep(0.0,0.12,grow);
-    crack+=(1.0-smoothstep(0.0,0.03,e2))*smoothstep(0.15,0.35,grow)*0.6;
-    crack*=(1.0-m);
-    vec3 col=mix(sc.rgb*(1.0+uHover*0.12),tc.rgb,m);
-    // 立体光照：主光（背后金阳）轮廓光 + 正面补光
-    vec3 N=normalize(vN); vec3 Vd=normalize(uCam-vWP);
-    if(dot(N,Vd)<0.0) N=-N;
-    float lam=max(dot(N,normalize(vec3(0.35,0.4,0.85))),0.0);
-    float rim=pow(1.0-max(dot(N,Vd),0.0),3.0);
-    float sunRim=max(dot(N,uSunDir),0.0);
-    col*=0.72+0.38*lam;
-    col+=vec3(1.0,0.82,0.55)*rim*(0.18+0.25*sunRim)*(0.6+0.4*m);
-    float rimF=exp(-pow(front/0.02,2.0))*step(0.001,uReveal)*(1.0-step(0.999,uReveal));
-    vec3 hot=mix(vec3(1.0,0.75,0.35),vec3(0.45,1.0,0.65),n);
-    col+=hot*crack*(1.6+sin(uTime*9.0+n*20.0)*0.3);
-    col+=hot*rimF*1.1;
-    vec2 g=floor(q*180.0); float sp=h21(g+uBack*7.0); vec2 fc=fract(q*180.0)-0.5;
-    float tw=step(0.985,sp)*pow(0.5+0.5*sin(uTime*(1.5+sp*4.0)+sp*40.0),6.0)*smoothstep(0.5,0.0,length(fc));
-    col+=vec3(0.45,1.0,0.65)*tw*uGlow*m*1.6;
-    col+=vec3(0.5,1.0,0.7)*exp(-dist*9.0)*uGlow*0.25*m*(1.0-uBack);
-    col*=1.0+uGlow*0.03+uFlash*0.4;
-    gl_FragColor=vec4(col,1.0);
-  }`;
-const sunDir = sun.position.clone().normalize();
-function shell(back) {
-  const mat = new THREE.ShaderMaterial({
-    uniforms: {
-      ...S, tTrue: { value: back ? tBack : tGod }, tStone: { value: back ? tBackStone : tStone }, tRef: { value: tGod },
-      tDep: { value: tDep }, tDepB: { value: tBackDep }, uBack: { value: back ? 1 : 0 }, uTh: { value: back ? TH_B : TH_F },
-      uW: { value: GW }, uH: { value: GH }, uOrbP: { value: new THREE.Vector2(back ? 1 - ORB[0] : ORB[0], ORB[1]) },
-      uSunDir: { value: back ? sunDir.clone() : sunDir.clone() }, uCam: { value: camera.position },
-    },
-    vertexShader: godVert, fragmentShader: godFrag, side: THREE.FrontSide,
-  });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(GW, GH, isMobile ? 110 : 190, isMobile ? 190 : 330), mat);
-  m.position.set(0, gCY, 0);
-  if (back) m.rotation.y = Math.PI;
-  m.frustumCulled = false;
-  scene.add(m); return m;
-}
-const godFront = shell(false), godBack = shell(true);
-const shells = [godFront, godBack];
-
-/* ---------------- 虹彩光晕（始终位于神女身后） ---------------- */
-const haloU = { uScale: { value: 0.42 }, uAlpha: { value: 0.32 }, uPulse: { value: new THREE.Vector4(-1, -1, -1, -1) }, uShake: { value: 0 } };
-const HALO_R = 112;
-const halo = new THREE.Mesh(new THREE.PlaneGeometry(HALO_R * 3.2, HALO_R * 3.2), new THREE.ShaderMaterial({
+/* ---------------- 虹彩光晕（多层：色散彩虹环 + 金色细环 + 符文环 + 神光放射 + 星辉） ---------------- */
+const haloU = { uScale: { value: 0.4 }, uAlpha: { value: 0.3 }, uPulse: { value: new THREE.Vector4(-1, -1, -1, -1) }, uShake: { value: 0 }, uSpin: { value: 0 } };
+const HALO_R = 96;
+const halo = new THREE.Mesh(new THREE.PlaneGeometry(HALO_R * 3.4, HALO_R * 3.4), new THREE.ShaderMaterial({
   uniforms: { ...haloU, uTime: S.uTime },
   vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-  fragmentShader: /* glsl */`uniform float uScale,uAlpha,uTime,uShake; uniform vec4 uPulse; varying vec2 vUv; ${NOISE}
-    void main(){ vec2 p=(vUv-0.5)*3.2; float ang=atan(p.y,p.x);
+  fragmentShader: /* glsl */`uniform float uScale,uAlpha,uTime,uShake,uSpin; uniform vec4 uPulse; varying vec2 vUv; ${NOISE}
+    void main(){
+      vec2 p=(vUv-0.5)*3.4; float ang=atan(p.y,p.x);
       float r=length(p)/max(uScale,0.01);
-      r+=sin(ang*7.0+uTime*3.0)*0.006*uShake+sin(ang*13.0-uTime*5.0)*0.004*uShake;
-      float band=(r-0.78)/0.34;
-      float env=exp(-pow((r-0.95)/0.17,2.0));
-      vec3 rainbow=hue(clamp(0.8-band*0.8,0.0,0.85))*env;
-      rainbow*=0.94+0.06*sin(r*90.0);
-      float inner=smoothstep(1.0,0.0,r);
-      vec3 core=mix(vec3(0.9,0.8,0.6),vec3(1.0,0.84,0.5),smoothstep(0.7,0.0,r))*inner*inner*0.16;
-      float outer=exp(-pow((r-1.1)/0.3,2.0))*0.07;
-      float pulse=0.0;
-      for(int i=0;i<4;i++){ float pr=uPulse[i]; if(pr>0.0){ float dr=r*uScale-pr; pulse+=exp(-pow(dr/0.03,2.0))*(1.0-smoothstep(0.6,1.8,pr)); } }
-      float st=step(0.996,h21(floor(vUv*600.0)))*inner*(0.5+0.5*sin(uTime*3.0+h21(floor(vUv*600.0))*50.0));
-      vec3 col=rainbow*0.45+core*0.8+vec3(0.9,0.8,0.6)*outer+vec3(0.6,1.0,0.8)*pulse*0.7+vec3(1.0,0.95,0.8)*st*0.6;
-      gl_FragColor=vec4(col*uAlpha,1.0); }`,
+      float wob=(fbm(vec2(ang*2.5+uTime*0.15,uTime*0.2))-0.5)*0.025+sin(ang*7.0+uTime*3.0)*0.007*uShake;
+      float rr=r+wob;
+      // 1. 色散彩虹环：多条带高斯叠加，外红内紫，柔和过渡
+      vec3 spec=vec3(0.0);
+      for(int k=0;k<11;k++){ float fk=float(k)/10.0; float c=1.08-fk*0.26; spec+=hue(clamp(fk*0.78,0.0,0.8))*exp(-pow((rr-c)/0.042,2.0)); }
+      spec=mix(vec3(dot(spec,vec3(0.3333))),spec,0.85)*0.22;
+      float bright=0.78+0.22*sin(ang*2.0+uTime*0.35)+0.18*smoothstep(0.0,1.0,sin(ang));
+      spec*=bright;
+      // 2. 金色细环（锐利）+ 外圈银环
+      float thin=exp(-pow((rr-0.80)/0.0045,2.0))*0.85+exp(-pow((rr-0.835)/0.0025,2.0))*0.35+exp(-pow((rr-1.16)/0.003,2.0))*0.4;
+      // 3. 符文环：旋转的古篆刻度
+      float a2=ang/6.2831853+uSpin; float cell=floor(a2*260.0); float fa=fract(a2*260.0);
+      float glyph=step(0.45,h21(vec2(cell,7.0)))*step(0.2,fa)*step(fa,0.8);
+      float gy=(rr-0.742)/0.011; float rune=glyph*step(abs(gy),1.0)*(0.5+0.5*step(0.5,h21(vec2(cell,floor(gy*2.0+2.0)))));
+      rune+=exp(-pow((rr-0.758)/0.0018,2.0))*0.6+exp(-pow((rr-0.726)/0.0018,2.0))*0.6;
+      rune+=step(0.97,fract(a2*36.0))*exp(-pow((rr-0.742)/0.02,2.0))*0.5;
+      // 4. 内层柔光：淡青→暖金
+      float inner=smoothstep(0.86,0.0,r);
+      vec3 core=mix(vec3(0.55,0.9,0.85),vec3(1.0,0.86,0.58),smoothstep(0.75,0.15,r))*pow(inner,1.4)*0.09;
+      // 5. 神光放射
+      float rays=pow(vnoise(vec2(ang*9.0+uTime*0.05,uTime*0.1))*vnoise(vec2(ang*23.0-uTime*0.08,3.0)),1.5);
+      rays*=smoothstep(1.7,0.4,r)*smoothstep(0.1,0.5,r)*0.2;
+      // 6. 外围暖雾
+      float haze=exp(-pow((r-1.0)/0.38,2.0))*0.03;
+      // 7. 扩散神波
+      float pulse=0.0; for(int i=0;i<4;i++){ float pr=uPulse[i]; if(pr>0.0){ pulse+=exp(-pow((r*uScale-pr)/0.025,2.0))*(1.0-smoothstep(0.5,1.8,pr)); } }
+      // 8. 环绕星辉
+      vec2 pc=vec2(ang*30.0/6.2831853+uTime*0.05*30.0,rr*26.0); vec2 ci=floor(pc); float sh=h21(ci);
+      float star=step(0.86,sh)*smoothstep(0.35,0.0,length(fract(pc)-0.5))*(0.4+0.6*sin(uTime*3.0+sh*60.0))*smoothstep(1.3,0.6,abs(rr-0.95)*3.0);
+      vec3 gold=vec3(1.0,0.85,0.55);
+      vec3 col=spec+gold*thin*0.7+gold*rune*0.4+core+vec3(1.0,0.9,0.7)*rays*0.7+vec3(0.9,0.8,0.6)*haze+vec3(0.6,1.0,0.8)*pulse*0.35+vec3(1.0,0.97,0.88)*max(star,0.0)*0.7;
+      gl_FragColor=vec4(col*uAlpha,1.0);
+    }`,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
 }));
-const haloC = new V3(0, orbW.y - 10, 0);
+halo.frustumCulled = false;
 scene.add(halo);
 
-/* ---------------- 光球 / 法杖 ---------------- */
+/* ---------------- 光球 / 宝珠辉光 ---------------- */
 function glowBill(colorA, colorB, size) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({
     uniforms: { uI: { value: 0 }, uTime: S.uTime, cA: { value: new THREE.Color(colorA) }, cB: { value: new THREE.Color(colorB) } },
     vertexShader: `varying vec2 vUv; void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(0.0,0.0,0.0,1.0); mv.xy+=position.xy; gl_Position=projectionMatrix*mv; }`,
     fragmentShader: /* glsl */`uniform float uI,uTime; uniform vec3 cA,cB; varying vec2 vUv; ${NOISE}
       void main(){ vec2 p=(vUv-0.5)*2.0; float r=length(p); float an=atan(p.y,p.x);
-        float core=smoothstep(0.32,0.0,r); float ring=exp(-pow((r-0.3)/0.03,2.0));
+        float core=smoothstep(0.3,0.0,r); float ring=exp(-pow((r-0.3)/0.025,2.0));
         float swirl=fbm(vec2(an*2.0+uTime*0.8,r*6.0-uTime*1.5));
         float arcs=pow(fbm(vec2(an*4.0-uTime*2.0,r*3.0)),3.0)*smoothstep(0.75,0.3,r)*3.0;
-        float glow=exp(-r*3.2);
-        vec3 col=cB*core*(1.0+swirl)+cA*ring*1.2+cA*glow*0.7+cA*arcs;
+        vec3 col=cB*core*(1.0+swirl)+cA*ring*1.1+cA*exp(-r*3.4)*0.6+cA*arcs;
         gl_FragColor=vec4(col*uI,1.0); }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false,
   }));
   m.frustumCulled = false; scene.add(m); return m;
 }
-const orb = glowBill(0x3dff8a, 0xeaffef, 26); orb.position.copy(orbW);
-const sA = uvW(STAFF[0][0], STAFF[0][1]), sB = uvW(STAFF[1][0], STAFF[1][1]); sA.z += 2; sB.z += 2;
-const staffBeam = new THREE.Mesh(new THREE.PlaneGeometry(9, sA.distanceTo(sB)), new THREE.ShaderMaterial({
+const orb = glowBill(0x3dff8a, 0xeaffef, 20);
+const pearlGlow = glowBill(0x33ff88, 0xddffe8, 13);
+// 法杖前指时射出的碧色光束
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 16, 1, true), new THREE.ShaderMaterial({
   uniforms: { uI: { value: 0 }, uTime: S.uTime },
   vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-  fragmentShader: `uniform float uI,uTime; varying vec2 vUv;
-    void main(){ float x=abs(vUv.x-0.5)*2.0; float core=exp(-x*x*60.0); float glow=exp(-x*x*6.0)*0.35;
-      float flow=0.6+0.4*sin(vUv.y*40.0+uTime*8.0); float ends=smoothstep(0.0,0.08,vUv.y)*smoothstep(1.0,0.9,vUv.y);
-      gl_FragColor=vec4(vec3(0.35,1.0,0.6)*(core*flow+glow)*ends*uI,1.0); }`,
+  fragmentShader: `uniform float uI,uTime; varying vec2 vUv; void main(){ float f=0.75+0.25*sin(vUv.y*14.0-uTime*12.0); float e=pow(sin(vUv.x*3.14159),2.0); gl_FragColor=vec4(vec3(0.4,1.0,0.65)*f*uI*0.55*smoothstep(0.0,0.15,vUv.y)*smoothstep(1.0,0.85,vUv.y),1.0); }`,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
 }));
-staffBeam.position.copy(sA).add(sB).multiplyScalar(0.5);
-staffBeam.rotation.z = Math.atan2(sB.y - sA.y, sB.x - sA.x) + Math.PI / 2;
-scene.add(staffBeam);
+beam.frustumCulled = false; scene.add(beam);
+const beamTarget = new V3(0, 0, 150);
 
-/* ---------------- 碎石（真 3D，前后两面） ---------------- */
-const NSH = Math.round(620 * Q);
-const shGeo = new THREE.InstancedBufferGeometry(); shGeo.copy(new THREE.PlaneGeometry(1, 1));
-{
-  const a0 = new Float32Array(NSH * 4), a1 = new Float32Array(NSH * 4), a2 = new Float32Array(NSH * 4);
-  let i = 0, guard = 0;
-  while (i < NSH && guard++ < 60000) {
-    const u = rand(), v = rand(); if (alphaAt(u, v) < 0.7) continue;
-    const side = rand() < 0.62 ? 1 : -1;
-    const dist = Math.hypot((u - ORB[0]) * gAspect, v - ORB[1]);
-    const trig = (dist * 0.95 + 0.19) / 1.35;
-    const p = uvW(u, v, side);
-    a0.set([p.x, p.y, p.z + side * 0.6, trig], i * 4);
-    const ang = Math.atan2(0.5 - v, (u - 0.5) * side) + (rand() - 0.5) * 1.4, sp = 10 + rand() * 34;
-    a1.set([Math.cos(ang) * sp, Math.sin(ang) * sp * 0.7 + 6 * rand(), side * (14 + rand() * 50), u], i * 4);
-    a2.set([rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1, v], i * 4);
-    i++;
-  }
-  shGeo.setAttribute('aA', new THREE.InstancedBufferAttribute(a0, 4));
-  shGeo.setAttribute('aV', new THREE.InstancedBufferAttribute(a1, 4));
-  shGeo.setAttribute('aR', new THREE.InstancedBufferAttribute(a2, 4));
-  shGeo.instanceCount = i;
-}
+/* ---------------- 碎石（自石像表面剥落） ---------------- */
+const NSH = Math.round(700 * Q);
+const shardData = G.sampleShards(NSH, rand);
+const shardMesh = new THREE.InstancedMesh(rockGeo(0, 0.3, 1, 0.7, 1, 3), new THREE.MeshStandardMaterial({ color: 0x7a8482, roughness: 0.95, flatShading: true, emissive: 0x3a2808, emissiveIntensity: 0.15 }), NSH);
+shardMesh.frustumCulled = false; scene.add(shardMesh);
+for (const s of shardData) { s.v = s.n.clone().multiplyScalar(50 + rand() * 80).add(new V3((rand() - 0.5) * 60, rand() * 40, (rand() - 0.5) * 60)); s.size = 1.4 + rand() * 3.2; s.spin = new V3(rand(), rand(), rand()).normalize(); s.sp = (rand() - 0.5) * 6; s.ph = rand() * TAU; }
 const shardU = { uFly: { value: 0 }, uVis: { value: 0 } };
-const shards = new THREE.Mesh(shGeo, new THREE.ShaderMaterial({
-  uniforms: { ...shardU, uReveal: S.uReveal, uTime: S.uTime, tStone: { value: tStone }, uG: { value: new THREE.Vector2(GW, GH) } },
-  vertexShader: /* glsl */`attribute vec4 aA,aV,aR; uniform float uReveal,uFly,uTime; uniform vec2 uG;
-    varying vec2 vUv,vL; varying float vAmt,vSeed;
-    vec3 rot(vec3 v,vec3 k,float a){ k=normalize(k); return v*cos(a)+cross(k,v)*sin(a)+k*dot(k,v)*(1.0-cos(a)); }
-    void main(){
-      float amt=smoothstep(aA.w,aA.w+0.32,uReveal); vAmt=amt; vSeed=fract(aV.w*91.7+aR.w*13.1); vL=uv;
-      float s=2.6+vSeed*5.5;
-      float fly=1.0-exp(-uFly*0.55);
-      vec3 off=aV.xyz*fly*amt;
-      off+=vec3(sin(uTime*0.4+vSeed*30.0),cos(uTime*0.33+vSeed*20.0),sin(uTime*0.27+vSeed*9.0))*6.0*amt*fly;
-      off.y-=fly*fly*14.0*amt;
-      vec3 lp=rot(vec3((uv-0.5)*s,0.0),aR.xyz+0.01,amt*(3.0*aR.x+uTime*0.6*sign(aR.y)));
-      vec2 lu=(uv-0.5)*s/uG;
-      vUv=vec2(aV.w+lu.x,aR.w-lu.y);
-      gl_Position=projectionMatrix*viewMatrix*vec4(aA.xyz+off+lp,1.0);
-    }`,
-  fragmentShader: /* glsl */`uniform sampler2D tStone; uniform float uVis; varying vec2 vUv,vL; varying float vAmt,vSeed;
-    void main(){ if(vAmt<0.01||uVis<0.01) discard;
-      vec2 p=vL-0.5; float a=vSeed*6.2831; float d=-1.0;
-      for(int i=0;i<5;i++){ float an=a+float(i)*1.31+sin(vSeed*float(i+3)*7.0)*0.6; d=max(d,dot(p,vec2(cos(an),sin(an)))-0.28-0.12*fract(vSeed*float(i+1)*13.7)); }
-      if(d>0.0) discard;
-      vec4 c=texture2D(tStone,vUv); float mg=min(c.r,c.b)-c.g; if(mg>0.0) c.rb-=mg;
-      float edge=smoothstep(-0.07,0.0,d);
-      vec3 col=(c.a>0.5?c.rgb:vec3(0.35,0.4,0.39))*1.1+vec3(1.0,0.78,0.42)*edge*1.2*(1.0-smoothstep(0.2,0.9,vAmt)+0.35);
-      gl_FragColor=vec4(col,1.0); }`,
-  side: THREE.DoubleSide,
-}));
-shards.frustumCulled = false; scene.add(shards);
-
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new V3(), _s = new V3();
+function updateShards() {
+  const rev = S.uReveal.value, fly = 1 - Math.exp(-shardU.uFly.value * 0.55), vis = shardU.uVis.value;
+  for (let i = 0; i < shardData.length; i++) {
+    const s = shardData[i];
+    const amt = ss(s.trig, s.trig + 0.3, rev) * vis;
+    if (amt <= 0.001) { _m4.makeScale(0, 0, 0); shardMesh.setMatrixAt(i, _m4); continue; }
+    _p.copy(s.p).addScaledVector(s.v, fly * amt);
+    _p.x += Math.sin(S.uTime.value * 0.4 + s.ph) * 6 * amt * fly; _p.y += Math.cos(S.uTime.value * 0.33 + s.ph) * 6 * amt * fly - fly * fly * 12 * amt;
+    _q.setFromAxisAngle(s.spin, amt * (s.sp + S.uTime.value * 0.5));
+    _s.setScalar(s.size * Math.min(1, amt * 3));
+    _m4.compose(_p, _q, _s); shardMesh.setMatrixAt(i, _m4);
+  }
+  shardMesh.instanceMatrix.needsUpdate = true;
+}
+updateShards();
 /* ---------------- 云海 ---------------- */
 function cloudTex() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
@@ -533,7 +392,7 @@ const spGeo = new THREE.InstancedBufferGeometry(); spGeo.copy(new THREE.PlaneGeo
 }
 const spU = { uRise: { value: 0 }, uAscend: { value: 0 } };
 const spirits = new THREE.Mesh(spGeo, new THREE.ShaderMaterial({
-  uniforms: { ...spU, uTime: S.uTime, uOrb: { value: orbW } },
+  uniforms: { ...spU, uTime: S.uTime, uOrb: { value: G.orbWorld } },
   vertexShader: /* glsl */`attribute vec4 aP,aB; uniform float uRise,uAscend,uTime; uniform vec3 uOrb; varying vec2 vUv; varying float vA,vH;
     void main(){ vUv=uv;
       float r=smoothstep(aB.x,aB.x+0.25,uRise);
@@ -602,22 +461,21 @@ function fitView() {
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
 }
 fitView(); addEventListener('resize', fitView);
-const tmpV = new V3();
+const tmpV = new V3(), haloC = new V3();
 function applyCamera(dt, t) {
   if (!CAPTURE && t - cam.lastInput > 8) cam.yawT += dt * 0.035;
   const k = 1 - Math.exp(-dt * 4);
   cam.yaw += (cam.yawT - cam.yaw) * k; cam.h += (cam.hT - cam.h) * k; cam.dist += (cam.distT - cam.dist) * k;
-  const ty = cam.ty + (290 - cam.dist) * 0.12;
+  const ty = cam.tyO != null ? cam.tyO : cam.ty + (290 - cam.dist) * 0.12;
   camera.position.set(Math.sin(cam.yaw) * cam.dist, cam.h, Math.cos(cam.yaw) * cam.dist);
   if (cam.shake > 0) { camera.position.x += (Math.random() - 0.5) * cam.shake * 3; camera.position.y += (Math.random() - 0.5) * cam.shake * 3; }
   camera.lookAt(0, ty, 0);
   sky.position.copy(camera.position);
   // 光晕：始终在神女身后、面向镜头
+  haloC.copy(G.headWorld); haloC.y -= 26;
   tmpV.copy(camera.position).sub(haloC).setY(0).normalize();
-  halo.position.copy(haloC).addScaledVector(tmpV, -46);
+  halo.position.copy(haloC).addScaledVector(tmpV, -40);
   halo.quaternion.copy(camera.quaternion);
-  orb.visible = Math.cos(cam.yaw) > -0.2;
-  for (const s of shells) s.material.uniforms.uCam.value.copy(camera.position);
 }
 
 /* ---------------- 音频 ---------------- */
@@ -665,14 +523,14 @@ let evIdx = 0;
 function startSequence() { if (seqT >= 0) return false; seqT = 0; evIdx = 0; return true; }
 function updateSequence(dt) {
   const t = seqT;
-  let reveal = 0, crack = 0, glow = 0, haloS = 0.42, haloA = 0.32, orbI = 0.1, staffI = 0, wind = 0, runeA = 0, rise = 0, ascend = 0, rainA = 0, shake = 0, haloShake = 0;
+  let reveal = 0, crack = 0, glow = 0, haloS = 0.4, haloA = 0.3, orbI = 0.08, staffI = 0, wind = 0, runeA = 0, rise = 0, ascend = 0, rainA = 0, shake = 0, haloShake = 0;
   if (t >= 0) {
     crack = ss(0, 3.2, t) * (1 - ss(27.0, 29.5, t));
     reveal = ss(3.2, 6.0, t) * (1 - ss(23.8, 27.6, t));
     glow = ss(4.5, 8.0, t) * (1 - ss(22.0, 26.0, t));
-    orbI = lerp(0.1, 0.75, ss(4.8, 7.0, t)) * (1 - ss(22.5, 26.5, t)) + 0.1 * ss(22.5, 26.5, t) + ss(10, 10.6, t) * (1 - ss(10.6, 12, t)) * 0.35;
-    haloS = lerp(0.42, 1.0, ss(5.5, 9.5, t)) - ss(22.0, 26.5, t) * 0.58;
-    haloA = lerp(0.32, 0.85, ss(5.0, 8.5, t)) - ss(22.5, 26.5, t) * 0.53;
+    orbI = lerp(0.08, 0.8, ss(4.8, 7.0, t)) * (1 - ss(22.5, 26.5, t)) + 0.08 * ss(22.5, 26.5, t) + ss(16.2, 17, t) * (1 - ss(19.5, 21, t)) * 0.4;
+    haloS = lerp(0.4, 1.0, ss(5.5, 9.5, t)) - ss(22.0, 26.5, t) * 0.6;
+    haloA = lerp(0.3, 1.0, ss(5.0, 8.5, t)) - ss(22.5, 26.5, t) * 0.7;
     haloShake = ss(10, 11, t) * (1 - ss(19, 21, t));
     staffI = ss(9.8, 10.6, t) * (1 - ss(21.0, 24.0, t)) * 1.2;
     wind = ss(5.5, 9.0, t) * (1 - ss(22.5, 25.5, t)) * (1 + 0.6 * ss(13, 15, t) * (1 - ss(19, 21, t)));
@@ -682,12 +540,18 @@ function updateSequence(dt) {
     shake = (ss(0, 3.2, t) * 0.25 + Math.exp(-Math.pow((t - 3.5) / 0.35, 2)) * 1.6 + Math.exp(-Math.pow((t - 10.5) / 0.3, 2)) * 0.6) * (t < 12 ? 1 : 0);
     while (evIdx < EVENTS.length && EVENTS[evIdx][0] <= t) { EVENTS[evIdx][1](); evIdx++; }
     shardU.uFly.value = Math.max(0, t - 3.2);
-    shardU.uVis.value = (1 - ss(7.5, 10.5, t)) + ss(21.8, 23.6, t);
+    shardU.uVis.value = (1 - ss(6.8, 9.0, t)) + ss(21.8, 23.6, t);
     seqT += dt; if (seqT > SEQ_LEN) { seqT = -1; shardU.uFly.value = 0; shardU.uVis.value = 0; }
   }
   S.uReveal.value = reveal; S.uCrack.value = crack; S.uGlow.value = glow; S.uWind.value = wind;
+  G.update(t, simT, glow);
+  orb.position.copy(G.orbWorld); pearlGlow.position.copy(G.pearlWorld); divine.position.copy(G.orbWorld);
+  orb.material.uniforms.uI.value = orbI; pearlGlow.material.uniforms.uI.value = 0.08 + staffI * 0.9;
+  const bI = t >= 0 ? ss(10.6, 11.0, t) * (1 - ss(12.0, 12.6, t)) : 0;
+  beam.visible = bI > 0.01;
+  if (beam.visible) { const len = G.pearlWorld.distanceTo(beamTarget); beam.position.copy(G.pearlWorld).add(beamTarget).multiplyScalar(0.5); beam.scale.set(1.8 + bI * 1.5, len, 1.8 + bI * 1.5); beam.quaternion.setFromUnitVectors(new V3(0, 1, 0), tmpV.copy(beamTarget).sub(G.pearlWorld).normalize()); beam.material.uniforms.uI.value = bI; }
+  haloU.uSpin.value += dt * 0.015;
   haloU.uScale.value = haloS; haloU.uAlpha.value = haloA; haloU.uShake.value = haloShake;
-  orb.material.uniforms.uI.value = orbI; staffBeam.material.uniforms.uI.value = staffI;
   rune.material.uniforms.uA.value = runeA; spU.uRise.value = rise; spU.uAscend.value = ascend; rainU.uA.value = rainA;
   cam.shake = shake;
   for (let i = 0; i < 4; i++) if (pulses[i] > 0) { pulses[i] += dt * 0.55; if (pulses[i] > 2) pulses[i] = -1; }
@@ -695,9 +559,8 @@ function updateSequence(dt) {
   flash = Math.max(0, flash - dt * 1.6); S.uFlash.value = flash;
   divine.intensity = glow * 900 + flash * 1500;
   groundMat.emissiveIntensity = 0.25 + glow * 0.35 + flash * 0.5;
-  goldMat.emissiveIntensity = 0.6 + glow * 0.5;
   sun.intensity = 2.2 + flash * 2;
-  bloom.strength = 0.4 + glow * 0.3 + flash * 0.7;
+  bloom.strength = 0.35 + glow * 0.2 + flash * 0.6;
   dustU.uA.value = 0.45 + glow * 0.3;
   if (audio.wind) { audio.wind.gain.value = 0.04 + wind * 0.06; audio.windF.frequency.value = 380 + wind * 300; }
 }
@@ -709,11 +572,7 @@ function tapFx(x, y) { tapEl.style.left = x + 'px'; tapEl.style.top = y + 'px'; 
 function hitGoddess(cx, cy) {
   ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  for (const h of raycaster.intersectObjects(shells)) {
-    const u = h.object === godBack ? 1 - h.uv.x : h.uv.x;
-    if (alphaAt(u, 1 - h.uv.y) > 0.4) return true;
-  }
-  return false;
+  return raycaster.intersectObjects(G.meshes, false).length > 0;
 }
 let drag = null, hoverTarget = 0; const pts = new Map(); const el = renderer.domElement;
 const dist2 = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
@@ -744,6 +603,7 @@ function step(dt) {
   simT += dt; S.uTime.value = simT;
   S.uHover.value += (hoverTarget - S.uHover.value) * Math.min(1, dt * 6);
   updateSequence(dt);
+  updateShards();
   for (const g of islands) { const u = g.userData; g.position.y = u.y0 + Math.sin(simT * u.sp + u.ph) * 8; g.rotation.y += dt * 0.01; }
   for (const c of clouds) { const u = c.userData; c.position.x = u.x0 + Math.sin(simT * u.sp + u.ph) * 15; }
   applyCamera(dt, simT);
@@ -751,7 +611,7 @@ function step(dt) {
 }
 if (DEBUG_T !== null) { startSequence(); for (let t = 0; t < DEBUG_T; t += 1 / 30) { simT += 1 / 30; S.uTime.value = simT; updateSequence(1 / 30); } }
 window.__advance = dt => step(dt);
-window.__setCam = (yaw = 0, h = 8, dist = 290) => { cam.yaw = cam.yawT = yaw; cam.h = cam.hT = h; cam.dist = cam.distT = dist; };
+window.__setCam = (yaw = 0, h = 8, dist = 290, ty = null) => { cam.tyO = ty; cam.yaw = cam.yawT = yaw; cam.h = cam.hT = h; cam.dist = cam.distT = dist; };
 window.__click = () => startSequence();
 window.__tap = (u, v) => tapFx(u * innerWidth, v * innerHeight);
 const veil = document.getElementById('veil');
