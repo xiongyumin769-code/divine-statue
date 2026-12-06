@@ -4,15 +4,15 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildGoddess } from './goddess.js?v=6';
+import { buildGoddess } from './goddess.js?v=7';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* =====================================================================
-   莲华元君 · 3D 立体版
-   神女：深度估计浮雕（前后双壳，可 360° 环绕）
-   场景：真 3D 大地 / 废墟 / 浮岛 / 金莲台 / 云海 / 天穹
+   莲华元君 · 3D 立体版 (v7)
+   神女：程序化精雕 3D 骨骼神女（可 360° 环绕，苏醒后动作+万剑归宗）
+   场景：无地面空旷云海 / 远景低矮群山 / 圣洁金色光晕 / 克制光效
    ===================================================================== */
-const V = 'v=6';
+const V = 'v=7';
 const params = new URLSearchParams(location.search);
 const CAPTURE = params.has('capture');
 const DEBUG_T = params.has('t') ? parseFloat(params.get('t')) : null;
@@ -43,7 +43,7 @@ scene.environmentIntensity = 0.35;
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth * (isMobile ? 0.5 : 1), innerHeight * (isMobile ? 0.5 : 1)), 0.4, 0.5, 0.95);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth * (isMobile ? 0.5 : 1), innerHeight * (isMobile ? 0.5 : 1)), 0.2, 0.45, 0.96);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -64,8 +64,8 @@ vec3 hue(float h){ return clamp(abs(mod(h*6.0+vec3(0,4,2),6.0)-3.0)-1.0,0.0,1.0)
 const loader = new THREE.TextureLoader();
 const loadTex = (u, srgb = true) => new Promise((res, rej) => loader.load(`${u}?${V}`, t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; res(t); }, undefined, rej));
 const loadImg = u => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = `${u}?${V}`; });
-const [tSky, tGround, tRock, imgSky] = await Promise.all([
-  loadTex('tex/sky.webp'), loadTex('tex/ground_tile.webp'), loadTex('tex/rock_tile.webp'), loadImg('tex/sky.webp'),
+const [tSky, tRock, imgSky] = await Promise.all([
+  loadTex('tex/sky.webp'), loadTex('tex/rock_tile.webp'), loadImg('tex/sky.webp'),
 ]);
 function sampler(img, w) {
   const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * img.height / img.width);
@@ -78,7 +78,7 @@ const fogCol = new THREE.Color();
 { let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < 64; i++) for (const v of [0.9, 0.95, 0.99]) { r += skyAt(i / 64, v, 0); g += skyAt(i / 64, v, 1); b += skyAt(i / 64, v, 2); n++; }
   fogCol.setRGB(r / n, g / n, b / n, THREE.SRGBColorSpace).multiplyScalar(0.5); }
 const skyTop = new THREE.Color(); { let r = 0, g = 0, b = 0; for (let i = 0; i < 64; i++) { r += skyAt(i / 64, 0.01, 0); g += skyAt(i / 64, 0.01, 1); b += skyAt(i / 64, 0.01, 2); } skyTop.setRGB(r / 64, g / 64, b / 64, THREE.SRGBColorSpace); }
-scene.fog = new THREE.FogExp2(fogCol, 0.00015);
+scene.fog = new THREE.FogExp2(fogCol, 0.000135);
 scene.background = fogCol;
 
 /* ---------------- 全局 uniforms ---------------- */
@@ -96,8 +96,9 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), new THREE.Sha
       float v=(e+0.035)/0.78;
       vec3 c=texture2D(map,vec2(u,1.0-clamp(v,0.001,0.999))).rgb;
       c=mix(c,uTop,smoothstep(0.92,1.35,v));
-      c=mix(uFog,c,smoothstep(-0.02,0.06,v));
-      c*=0.86+uFlash*0.3;
+      vec3 lowCol=mix(uFog,uFog*0.52,smoothstep(-0.02,-0.55,e));
+      c=mix(lowCol,c,smoothstep(-0.04,0.08,v));
+      c*=0.78+uFlash*0.14;
       gl_FragColor=vec4(c,1.0); }`,
   side: THREE.BackSide, depthWrite: false, fog: false,
 }));
@@ -106,19 +107,13 @@ tSky.wrapS = THREE.ClampToEdgeWrapping;
 scene.add(sky);
 
 /* ---------------- 灯光 ---------------- */
-const hemi = new THREE.HemisphereLight(0x9aa0aa, 0x2a2420, 1.1); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffd8a0, 2.2); sun.position.set(-150, 500, -900); scene.add(sun);
-const fill = new THREE.DirectionalLight(0x8a96aa, 0.5); fill.position.set(300, 200, 700); scene.add(fill);
+const hemi = new THREE.HemisphereLight(0x9aa0aa, 0x282c32, 1.05); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffd8a0, 2.0); sun.position.set(-150, 500, -900); scene.add(sun);
+const fill = new THREE.DirectionalLight(0x8a96aa, 0.48); fill.position.set(300, 200, 700); scene.add(fill);
 const divine = new THREE.PointLight(0x7dffb0, 0, 900, 1.2); divine.position.set(0, 180, 20); scene.add(divine);
 
-/* ---------------- 大地 ---------------- */
-for (const t of [tGround, tRock]) { t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; }
-const groundMat = new THREE.MeshStandardMaterial({ map: tGround, roughness: 0.95, metalness: 0, emissiveMap: tGround, emissive: new THREE.Color(0.55, 0.32, 0.1), emissiveIntensity: 0.25 });
-tGround.repeat.set(36, 36);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(10000, 10000), groundMat);
-ground.rotation.x = -Math.PI / 2; scene.add(ground);
-
-/* ---------------- 程序化岩石 / 废墟 ---------------- */
+/* ---------------- 远景低矮小山（周围空旷，无地面，凸显神像宏伟） ---------------- */
+tRock.wrapS = tRock.wrapT = THREE.MirroredRepeatWrapping;
 function hash3(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); }
 function noise3(x, y, z) {
   const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz;
@@ -139,86 +134,42 @@ function rockGeo(detail = 3, amp = 0.35, sx = 1, sy = 1, sz = 1, s0 = 0) {
   }
   g.computeVertexNormals(); return g;
 }
-const rockMat = new THREE.MeshStandardMaterial({ map: tRock, color: 0x9a9088, roughness: 0.92, metalness: 0.02, flatShading: true });
-const darkRock = new THREE.MeshStandardMaterial({ map: tRock, color: 0x5c5650, roughness: 1, flatShading: true });
+function hillGeo(w, h, d, s0) {
+  const g = new THREE.ConeGeometry(1, 1, 14, 5, false);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const yn = y + 0.5; // 0 bottom .. 1 top
+    const ridge = fbm3(x * 1.8 + s0, yn * 2.1 + s0, z * 1.8 - s0);
+    const rad = (1.0 - Math.pow(yn, 0.85)) * (0.72 + ridge * 0.65);
+    const ang = Math.atan2(z, x);
+    x = Math.cos(ang) * rad * w;
+    z = Math.sin(ang) * rad * d;
+    y = yn * h * (0.82 + ridge * 0.36);
+    p.setXYZ(i, x, y, z);
+  }
+  g.computeVertexNormals(); return g;
+}
+const hillMat = new THREE.MeshStandardMaterial({ map: tRock, color: 0x303640, roughness: 1.0, metalness: 0, flatShading: true });
+const farHillMat = new THREE.MeshStandardMaterial({ color: 0x262d36, roughness: 1.0, metalness: 0, flatShading: true });
 const env = new THREE.Group(); scene.add(env);
 const addM = (g, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); env.add(o); return o; };
 
-// 近处碎岩
-for (let i = 0; i < 70 * Q + 20; i++) {
-  const a = rand() * TAU, r = rand() < 0.4 ? 280 + rand() * 160 : 700 + rand() * 900, s = r < 500 ? 2 + rand() * 4 : 4 + rand() * rand() * 16;
-  addM(rockGeo(2, 0.4, s * (0.8 + rand()), s * (0.4 + rand() * 0.7), s * (0.8 + rand()), i), rockMat, Math.sin(a) * r, s * 0.15, Math.cos(a) * r, 0, rand() * TAU);
+// 远景绵延小山（第一层：低矮起伏，清晰可见却远小于巨像，凸显宏伟壮观）
+for (let i = 0; i < 48; i++) {
+  const a = (i / 48) * TAU + (rand() - 0.5) * 0.14;
+  const r = 1950 + rand() * 850;
+  const h = 85 + rand() * 110;
+  const w = h * (2.1 + rand() * 1.5), d = h * (1.4 + rand() * 1.0);
+  addM(hillGeo(w, h, d, i * 4.7), hillMat, Math.sin(a) * r, -95 - rand() * 20, Math.cos(a) * r, 0, rand() * TAU);
 }
-// 两侧嶙峋山脊（参考图左右暗色岩坡）
-for (let i = 0; i < 26; i++) {
-  const a = rand() * TAU, r = 1700 + rand() * 900, s = 30 + rand() * 50;
-  addM(rockGeo(3, 0.45, s * 1.8, s * (0.35 + rand() * 0.4), s * 1.5, i * 3.3), darkRock, Math.sin(a) * r, s * 0.05, Math.cos(a) * r, 0, rand() * TAU);
-}
-// 远方群峰
-for (let i = 0; i < 34; i++) {
-  const a = (i / 34) * TAU + rand() * 0.15, r = 3600 + rand() * 900, h = 160 + rand() * 360;
-  addM(rockGeo(2, 0.5, h * 0.9, h, h * 0.8, i * 7.1), darkRock, Math.sin(a) * r, h * 0.3, Math.cos(a) * r, 0, rand() * TAU);
-}
-// 倾斜古塔
-function tower(x, z, h, r, lean, dir) {
-  const g = new THREE.Group();
-  const cyl = new THREE.CylinderGeometry(r * 0.88, r, h, 14, 10, false);
-  const p = cyl.attributes.position;
-  for (let i = 0; i < p.count; i++) { // 残破塔顶
-    const y = p.getY(i);
-    if (y > h / 2 - 1) p.setY(i, y - rand() * h * 0.12);
-    const k = 1 + (fbm3(p.getX(i) * 0.1, y * 0.05, p.getZ(i) * 0.1) - 0.5) * 0.18;
-    p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k);
-  }
-  cyl.computeVertexNormals();
-  tRock.repeat.set(1, 1);
-  const m = new THREE.Mesh(cyl, rockMat); m.position.y = h / 2; g.add(m);
-  for (let k = 1; k < 6; k++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(r * (0.98 - k * 0.018) , r * 0.07, 6, 18), darkRock); ring.rotation.x = Math.PI / 2; ring.position.y = h * k / 6.5; g.add(ring); }
-  for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(r * 0.35, r * 0.6, r * 0.2), darkRock); const a = rand() * TAU; b.position.set(Math.sin(a) * r * 0.95, h * (0.25 + rand() * 0.6), Math.cos(a) * r * 0.95); b.lookAt(0, b.position.y, 0); g.add(b); }
-  g.position.set(x, 0, z); g.rotation.set(Math.cos(dir) * lean, 0, Math.sin(dir) * lean);
-  env.add(g); return g;
-}
-tower(1050, -900, 210, 16, 0.16, 1.1);
-tower(-1100, -500, 130, 10, 0.05, 0.3);
-tower(1200, 650, 170, 14, 0.12, -2.2);
-tower(-1150, 800, 190, 15, 0.1, 2.6);
-tower(-300, -1350, 150, 12, 0.08, 0.8);
-for (let i = 0; i < 26; i++) { // 断柱
-  const a = rand() * TAU, r = 480 + rand() * 700, h = 14 + rand() * 40;
-  if (r < 700 && Math.cos(a) > 0.8) continue;
-  tower(Math.sin(a) * r, Math.cos(a) * r, h, 2 + rand() * 3, rand() * 0.25, rand() * TAU);
-}
-// 悬崖古殿（参考图左侧）
-function cliffTemple(x, z, s, ry) {
-  const g = new THREE.Group();
-  const spire = new THREE.Mesh(rockGeo(4, 0.38, s * 0.9, s * 2.2, s * 0.8, x * 0.01), darkRock); spire.position.y = s * 1.6; g.add(spire);
-  const cap = new THREE.Mesh(rockGeo(3, 0.5, s * 1.4, s * 0.9, s * 1.2, z * 0.01), rockMat); cap.position.set(s * 0.2, s * 3.5, 0); g.add(cap);
-  for (let k = 0; k < 4; k++) {
-    const w = s * (0.9 - k * 0.16), y = s * (1.2 + k * 0.42);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, s * 0.28, w * 0.8), rockMat); body.position.set(s * 0.75, y, s * 0.2); g.add(body);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.85, s * 0.18, 4, 1), darkRock); roof.rotation.y = Math.PI / 4; roof.scale.z = 0.8; roof.position.set(s * 0.75, y + s * 0.22, s * 0.2); g.add(roof);
-  }
-  g.position.set(x, 0, z); g.rotation.y = ry; env.add(g); return g;
-}
-cliffTemple(-1500, -1100, 70, 0.6);
-cliffTemple(1700, -1500, 85, -0.8);
-cliffTemple(-800, 1900, 70, 2.6);
-
-// 浮空岛
-const islands = [];
-for (let i = 0; i < 11; i++) {
-  const a = rand() * TAU, r = 700 + rand() * 1500, s = 15 + rand() * 35;
-  const g = new THREE.Group();
-  const geo = rockGeo(3, 0.35, s, s * 1.5, s, i * 9.1);
-  const p = geo.attributes.position;
-  for (let k = 0; k < p.count; k++) { const y = p.getY(k); if (y > s * 0.3) p.setY(k, s * 0.3 + (y - s * 0.3) * 0.15); else p.setX(k, p.getX(k) * (0.5 + 0.5 * (y + s * 1.5) / (s * 1.8))), p.setZ(k, p.getZ(k) * (0.5 + 0.5 * (y + s * 1.5) / (s * 1.8))); }
-  geo.computeVertexNormals();
-  g.add(new THREE.Mesh(geo, rockMat));
-  if (rand() < 0.6) { const t = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.12, s * 0.15, s * 0.9, 8), darkRock); t.position.set(s * 0.2, s * 0.75, 0); t.rotation.z = (rand() - 0.5) * 0.4; g.add(t); }
-  g.position.set(Math.sin(a) * r, 420 + rand() * 700, Math.cos(a) * r);
-  g.rotation.set((rand() - 0.5) * 0.4, rand() * TAU, (rand() - 0.5) * 0.4);
-  g.userData = { y0: g.position.y, ph: rand() * TAU, sp: 0.1 + rand() * 0.15 };
-  env.add(g); islands.push(g);
+// 更远淡影群峰（第二层：隐于雾霭，拉大空间纵深）
+for (let i = 0; i < 40; i++) {
+  const a = (i / 40) * TAU + (rand() - 0.5) * 0.16;
+  const r = 3050 + rand() * 950;
+  const h = 130 + rand() * 165;
+  const w = h * (2.0 + rand() * 1.4), d = h * (1.4 + rand() * 1.0);
+  addM(hillGeo(w, h, d, i * 8.3 + 50), farHillMat, Math.sin(a) * r, -115 - rand() * 30, Math.cos(a) * r, 0, rand() * TAU);
 }
 
 /* ---------------- 莲华元君：程序化精雕 3D 神女 ---------------- */
@@ -233,8 +184,8 @@ const G = buildGoddess({ uniforms: GU, scale: K });
 scene.add(G.root);
 G.update(-1, 0, 0);
 
-/* ---------------- 虹彩光晕（多层：色散彩虹环 + 金色细环 + 符文环 + 神光放射 + 星辉） ---------------- */
-const haloU = { uScale: { value: 0.4 }, uAlpha: { value: 0.3 }, uPulse: { value: new THREE.Vector4(-1, -1, -1, -1) }, uShake: { value: 0 }, uSpin: { value: 0 } };
+/* ---------------- 圣洁神光光晕（非彩虹：柔和金辉晕环 + 细金环 + 古篆符文 + 柔光放射 + 星辉） ---------------- */
+const haloU = { uScale: { value: 0.4 }, uAlpha: { value: 0.28 }, uPulse: { value: new THREE.Vector4(-1, -1, -1, -1) }, uShake: { value: 0 }, uSpin: { value: 0 } };
 const HALO_R = 68 * K;
 const halo = new THREE.Mesh(new THREE.PlaneGeometry(HALO_R * 3.4, HALO_R * 3.4), new THREE.ShaderMaterial({
   uniforms: { ...haloU, uTime: S.uTime },
@@ -243,38 +194,39 @@ const halo = new THREE.Mesh(new THREE.PlaneGeometry(HALO_R * 3.4, HALO_R * 3.4),
     void main(){
       vec2 p=(vUv-0.5)*3.4; float ang=atan(p.y,p.x);
       float r=length(p)/max(uScale,0.01);
-      float wob=(fbm(vec2(ang*2.5+uTime*0.15,uTime*0.2))-0.5)*0.025+sin(ang*7.0+uTime*3.0)*0.007*uShake;
+      float wob=(fbm(vec2(ang*2.2+uTime*0.12,uTime*0.16))-0.5)*0.022+sin(ang*7.0+uTime*3.0)*0.006*uShake;
       float rr=r+wob;
-      // 1. 色散彩虹环：多条带高斯叠加，外红内紫，柔和过渡
-      vec3 spec=vec3(0.0);
-      for(int k=0;k<11;k++){ float fk=float(k)/10.0; float c=1.08-fk*0.26; spec+=hue(clamp(fk*0.78,0.0,0.8))*exp(-pow((rr-c)/0.042,2.0)); }
-      spec=mix(vec3(dot(spec,vec3(0.3333))),spec,0.85)*0.22;
-      float bright=0.78+0.22*sin(ang*2.0+uTime*0.35)+0.18*smoothstep(0.0,1.0,sin(ang));
-      spec*=bright;
-      // 2. 金色细环（锐利）+ 外圈银环
-      float thin=exp(-pow((rr-0.80)/0.0045,2.0))*0.85+exp(-pow((rr-0.835)/0.0025,2.0))*0.35+exp(-pow((rr-1.16)/0.003,2.0))*0.4;
-      // 3. 符文环：旋转的古篆刻度
+      float cloud=0.78+0.22*fbm(vec2(ang*3.0+uTime*0.08,rr*4.0-uTime*0.12));
+      float bright=0.82+0.18*sin(ang*2.0+uTime*0.3)+0.12*smoothstep(-0.2,1.0,sin(ang));
+      // 1. 圣洁神光主晕（暖金白 → 浅香槟金 → 外缘淡玉雾，无彩虹色散）
+      float mainBand=exp(-pow((rr-0.88)/0.16,2.0));
+      float outerSoft=exp(-pow((rr-0.96)/0.34,2.0))*0.42;
+      vec3 auraCol=mix(vec3(1.0,0.92,0.74),vec3(0.84,0.76,0.58),smoothstep(0.65,1.25,rr));
+      auraCol=mix(auraCol,vec3(0.66,0.88,0.82),smoothstep(0.95,1.45,rr)*0.22);
+      vec3 aura=auraCol*(mainBand*0.32+outerSoft*0.18)*cloud*bright;
+      // 2. 精致金色细环（双内环 + 远外细环）
+      float thin=exp(-pow((rr-0.80)/0.0042,2.0))*0.52+exp(-pow((rr-0.84)/0.0024,2.0))*0.24+exp(-pow((rr-1.10)/0.003,2.0))*0.24;
+      // 3. 古篆符文环（旋转微光刻度）
       float a2=ang/6.2831853+uSpin; float cell=floor(a2*260.0); float fa=fract(a2*260.0);
       float glyph=step(0.45,h21(vec2(cell,7.0)))*step(0.2,fa)*step(fa,0.8);
       float gy=(rr-0.742)/0.011; float rune=glyph*step(abs(gy),1.0)*(0.5+0.5*step(0.5,h21(vec2(cell,floor(gy*2.0+2.0)))));
-      rune+=exp(-pow((rr-0.758)/0.0018,2.0))*0.6+exp(-pow((rr-0.726)/0.0018,2.0))*0.6;
-      rune+=step(0.97,fract(a2*36.0))*exp(-pow((rr-0.742)/0.02,2.0))*0.5;
-      // 4. 内层柔光：淡青→暖金
-      float inner=smoothstep(0.86,0.0,r);
-      vec3 core=mix(vec3(0.55,0.9,0.85),vec3(1.0,0.86,0.58),smoothstep(0.75,0.15,r))*pow(inner,1.4)*0.09;
-      // 5. 神光放射
-      float rays=pow(vnoise(vec2(ang*9.0+uTime*0.05,uTime*0.1))*vnoise(vec2(ang*23.0-uTime*0.08,3.0)),1.5);
-      rays*=smoothstep(1.7,0.4,r)*smoothstep(0.1,0.5,r)*0.2;
-      // 6. 外围暖雾
-      float haze=exp(-pow((r-1.0)/0.38,2.0))*0.03;
-      // 7. 扩散神波
+      rune+=exp(-pow((rr-0.758)/0.0018,2.0))*0.42+exp(-pow((rr-0.726)/0.0018,2.0))*0.42;
+      rune+=step(0.97,fract(a2*36.0))*exp(-pow((rr-0.742)/0.02,2.0))*0.35;
+      // 4. 内层柔辉（神女背后自然过渡，不刺眼）
+      float inner=smoothstep(0.88,0.0,r);
+      vec3 core=mix(vec3(0.75,0.88,0.82),vec3(1.0,0.90,0.68),smoothstep(0.8,0.18,r))*pow(inner,1.5)*0.11;
+      // 5. 柔和圣光放射
+      float rays=pow(vnoise(vec2(ang*9.0+uTime*0.05,uTime*0.09))*vnoise(vec2(ang*21.0-uTime*0.07,3.0)),1.6);
+      rays*=smoothstep(1.65,0.45,r)*smoothstep(0.15,0.55,r)*0.16;
+      // 6. 扩散神波
       float pulse=0.0; for(int i=0;i<4;i++){ float pr=uPulse[i]; if(pr>0.0){ pulse+=exp(-pow((r*uScale-pr)/0.025,2.0))*(1.0-smoothstep(0.5,1.8,pr)); } }
-      // 8. 环绕星辉
-      vec2 pc=vec2(ang*30.0/6.2831853+uTime*0.05*30.0,rr*26.0); vec2 ci=floor(pc); float sh=h21(ci);
-      float star=step(0.86,sh)*smoothstep(0.35,0.0,length(fract(pc)-0.5))*(0.4+0.6*sin(uTime*3.0+sh*60.0))*smoothstep(1.3,0.6,abs(rr-0.95)*3.0);
-      vec3 gold=vec3(1.0,0.85,0.55);
-      vec3 col=spec+gold*thin*0.7+gold*rune*0.4+core+vec3(1.0,0.9,0.7)*rays*0.7+vec3(0.9,0.8,0.6)*haze+vec3(0.6,1.0,0.8)*pulse*0.35+vec3(1.0,0.97,0.88)*max(star,0.0)*0.7;
-      gl_FragColor=vec4(col*uAlpha,1.0);
+      // 7. 细碎星辉
+      vec2 pc=vec2(ang*30.0/6.2831853+uTime*0.04*30.0,rr*26.0); vec2 ci=floor(pc); float sh=h21(ci);
+      float star=step(0.88,sh)*smoothstep(0.35,0.0,length(fract(pc)-0.5))*(0.4+0.6*sin(uTime*3.0+sh*60.0))*smoothstep(1.3,0.6,abs(rr-0.92)*3.0);
+      vec3 gold=vec3(1.0,0.88,0.62);
+      vec3 col=aura+gold*thin*0.65+gold*rune*0.3+core+vec3(1.0,0.92,0.74)*rays*0.65+vec3(0.72,0.95,0.84)*pulse*0.24+vec3(1.0,0.96,0.86)*max(star,0.0)*0.45;
+      col*=smoothstep(1.68,1.15,r);
+      gl_FragColor=vec4(col*uAlpha*0.82,1.0);
     }`,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
 }));
@@ -291,7 +243,7 @@ function glowBill(colorA, colorB, size) {
         float core=smoothstep(0.3,0.0,r); float ring=exp(-pow((r-0.3)/0.025,2.0));
         float swirl=fbm(vec2(an*2.0+uTime*0.8,r*6.0-uTime*1.5));
         float arcs=pow(fbm(vec2(an*4.0-uTime*2.0,r*3.0)),3.0)*smoothstep(0.75,0.3,r)*3.0;
-        vec3 col=cB*core*(1.0+swirl)+cA*ring*1.1+cA*exp(-r*3.4)*0.6+cA*arcs;
+        vec3 col=cB*core*(0.75+swirl*0.5)+cA*ring*0.75+cA*exp(-r*3.8)*0.4+cA*arcs*0.6;
         gl_FragColor=vec4(col*uI,1.0); }`,
     transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false,
   }));
@@ -318,17 +270,17 @@ const pillarFS = amp => `uniform float uTime, uAmp; varying vec2 vUv; varying ve
     float fade=pow(1.0-vUv.y,2.5)*smoothstep(0.0,0.018,vUv.y);
     vec3 col=mix(vec3(0.32,0.92,0.72),vec3(1.0,0.88,0.62),core)*core*st*fade*uAmp*${amp};
     gl_FragColor=vec4(col,1.0); }`;
-const pillar = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 3000, 32, 1, true), additive({ uTime: S.uTime, uAmp: uPillar }, pillarFS('0.5')));
+const pillar = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 3000, 32, 1, true), additive({ uTime: S.uTime, uAmp: uPillar }, pillarFS('0.24')));
 pillar.position.set(0, 160 + 1500, -18); fx.add(pillar);
-const pillar2 = new THREE.Mesh(new THREE.CylinderGeometry(42, 42, 3000, 32, 1, true), additive({ uTime: S.uTime, uAmp: uPillar }, pillarFS('0.18')));
+const pillar2 = new THREE.Mesh(new THREE.CylinderGeometry(42, 42, 3000, 32, 1, true), additive({ uTime: S.uTime, uAmp: uPillar }, pillarFS('0.08')));
 pillar2.position.copy(pillar.position); fx.add(pillar2);
 pillar.frustumCulled = pillar2.frustumCulled = false;
 
 const fxList = [];
 const ringFS = `uniform float uAmp; varying vec2 vUv;
   void main(){ vec2 p=vUv*2.0-1.0; float r=length(p); if(r>1.0) discard;
-    float band=exp(-pow((r-0.96)/0.022,2.0)); float tr=smoothstep(0.55,0.96,r)*step(r,0.96)*0.24;
-    vec3 col=mix(vec3(1.0,0.78,0.36),vec3(0.30,0.95,0.72),0.38)*(band*2.0+tr)+vec3(1.0,0.96,0.86)*band*band*1.2;
+    float band=exp(-pow((r-0.96)/0.022,2.0)); float tr=smoothstep(0.55,0.96,r)*step(r,0.96)*0.16;
+    vec3 col=mix(vec3(1.0,0.78,0.36),vec3(0.30,0.95,0.72),0.38)*(band*1.1+tr)+vec3(1.0,0.96,0.86)*band*band*0.5;
     gl_FragColor=vec4(col*uAmp,1.0); }`;
 function spawnAirRing(y, maxR, dur, amp = 1, x = 0, z = 0) {
   const u = { uAmp: { value: 0 } };
@@ -338,9 +290,10 @@ function spawnAirRing(y, maxR, dur, amp = 1, x = 0, z = 0) {
 function spawnShell(maxR, dur, amp = 1) {
   const u = { uAmp: { value: 0 }, uTime: S.uTime };
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), additive(u, `uniform float uAmp, uTime; varying vec3 vWP; varying vec3 vN; ${NOISE}
-    void main(){ vec3 V=normalize(cameraPosition-vWP); float f=pow(1.0-abs(dot(normalize(vN),V)),2.6); float n=vnoise(vWP.xy*0.004+uTime*0.6);
+    void main(){ vec3 V=normalize(cameraPosition-vWP); float f=pow(1.0-abs(dot(normalize(vN),V)),2.8); float n=vnoise(vWP.xy*0.004+uTime*0.6);
+      float yFade=smoothstep(-10.0,90.0,vWP.y);
       vec3 c=mix(vec3(1.0,0.80,0.38),vec3(0.28,0.95,0.72),n*0.55);
-      gl_FragColor=vec4(c*f*(0.45+0.85*n)*uAmp*1.3,1.0); }`));
+      gl_FragColor=vec4(c*f*(0.3+0.5*n)*yFade*uAmp*0.42,1.0); }`));
   m.position.set(0, 115, 0); fx.add(m);
   fxList.push({ t0: simT, dur, m, upd: k => { const s = easeOut(k) * maxR + 10; m.scale.setScalar(s); u.uAmp.value = amp * (1 - k) * (1 - k) * Math.min(1, k * 10); } });
 }
@@ -351,10 +304,10 @@ function spawnCrescent() {
     void main(){ vec2 p=vUv*2.0-1.0; float r=length(p); float a=atan(p.y,p.x)-1.5708;
       float tp=smoothstep(1.25,0.1,abs(a)); float w=0.10*tp+0.004;
       float band=exp(-pow((r-0.86)/w,2.0))*step(abs(a),1.3); float core=exp(-pow((r-0.88)/(w*0.35),2.0))*step(abs(a),1.3);
-      vec3 col=vec3(0.25,0.95,0.72)*band*1.5*tp+vec3(1.0,0.92,0.68)*core*2.2*tp;
+      vec3 col=vec3(0.25,0.95,0.72)*band*0.95*tp+vec3(1.0,0.92,0.68)*core*1.15*tp;
       gl_FragColor=vec4(col*uAmp,1.0); }`));
   m.rotation.x = Math.PI / 2; g.add(m);
-  fxList.push({ t0: simT, dur: 1.6, m: g, upd: k => { const e = easeOut(k); const s = 38 + e * 290; m.scale.set(s, s, 1); g.position.z = 18 + e * 185; g.position.y = 102 + e * 65; u.uAmp.value = (1 - k) * (1 - k) * Math.min(1, k * 15) * 0.9; } });
+  fxList.push({ t0: simT, dur: 1.6, m: g, upd: k => { const e = easeOut(k); const s = 38 + e * 290; m.scale.set(s, s, 1); g.position.z = 18 + e * 185; g.position.y = 102 + e * 65; u.uAmp.value = (1 - k) * (1 - k) * Math.min(1, k * 15) * 0.68; } });
 }
 function spawnSkySword(targetL) {
   const start = targetL.clone().add(new V3((rand() - 0.5) * 240, 280 + rand() * 130, (rand() - 0.5) * 160));
@@ -363,7 +316,7 @@ function spawnSkySword(targetL) {
   const g = new THREE.Group();
   const beamM = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 92), additive(u, `uniform float uAmp; varying vec2 vUv;
     void main(){ float x=1.0-abs(vUv.x*2.0-1.0); float y=pow(vUv.y,1.8)*smoothstep(1.0,0.88,vUv.y);
-      vec3 col=mix(vec3(0.22,0.95,0.68),vec3(1.0,0.94,0.75),x*vUv.y)*pow(x,2.2)*y*2.3;
+      vec3 col=mix(vec3(0.22,0.95,0.68),vec3(1.0,0.94,0.75),x*vUv.y)*pow(x,2.2)*y*1.35;
       gl_FragColor=vec4(col*uAmp,1.0); }`));
   const b2 = beamM.clone(); b2.rotation.y = Math.PI / 2; g.add(beamM, b2);
   g.quaternion.setFromUnitVectors(new V3(0, 1, 0), dir); fx.add(g);
@@ -390,7 +343,7 @@ const trailGeo = new THREE.BufferGeometry();
   trailGeo.setAttribute('aB', new THREE.BufferAttribute(tb, 1)); trailGeo.setIndex(idx);
   trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3).setUsage(THREE.DynamicDrawUsage)); trailGeo.setAttribute('aA', new THREE.BufferAttribute(trailA, 1)); }
 const uTrail = { value: 0 };
-const trail = new THREE.Mesh(trailGeo, additive({ uTrail }, `uniform float uTrail; varying float vA; varying float vB; void main(){ vec3 c=mix(vec3(0.22,0.95,0.68),vec3(1.0,0.90,0.62),vA*vB); gl_FragColor=vec4(c*pow(vA,2.2)*pow(vB,2.5)*uTrail*0.92,1.0); }`,
+const trail = new THREE.Mesh(trailGeo, additive({ uTrail }, `uniform float uTrail; varying float vA; varying float vB; void main(){ vec3 c=mix(vec3(0.22,0.95,0.68),vec3(1.0,0.90,0.62),vA*vB); gl_FragColor=vec4(c*pow(vA,2.2)*pow(vB,2.5)*uTrail*0.55,1.0); }`,
   `attribute float aA; attribute float aB; varying float vA; varying float vB; void main(){ vA=aA; vB=aB; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0); }`));
 trail.frustumCulled = false; scene.add(trail);
 let trailInit = false;
@@ -412,7 +365,7 @@ const miniSwordGeo = (() => {
   for (const p of parts) for (const k of Object.keys(p.attributes)) if (!['position', 'normal', 'color', 'uv'].includes(k)) p.deleteAttribute(k);
   return mergeGeometries(parts);
 })();
-const swordsMesh = new THREE.InstancedMesh(miniSwordGeo, new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(0.65, 0.62, 0.5), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }), SWORD_N);
+const swordsMesh = new THREE.InstancedMesh(miniSwordGeo, new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(0.29, 0.29, 0.26), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }), SWORD_N);
 swordsMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); swordsMesh.frustumCulled = false; fx.add(swordsMesh);
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
 const SW = [];
@@ -511,8 +464,8 @@ function cloud(x, y, z, s, op, warm) {
   m.position.set(x, y, z); m.scale.set(s * 1.6, s, 1); m.userData = { x0: x, z0: z, sp: (rand() - 0.5) * 0.06, ph: rand() * TAU };
   scene.add(m); clouds.push(m); return m;
 }
-for (let i = 0; i < 34 * (isMobile ? 0.6 : 1); i++) { const a = rand() * TAU, r = 230 + rand() * 260; cloud(Math.sin(a) * r, 2 + rand() * 25, Math.cos(a) * r, 90 + rand() * 120, 0.16 + rand() * 0.16, rand()); }
-for (let i = 0; i < 40 * (isMobile ? 0.6 : 1); i++) { const a = rand() * TAU, r = 1500 + rand() * 2200; cloud(Math.sin(a) * r, 60 + rand() * 380, Math.cos(a) * r, 300 + rand() * 520, 0.18 + rand() * 0.2, rand() * 0.5); }
+for (let i = 0; i < 32 * (isMobile ? 0.6 : 1); i++) { const a = rand() * TAU, r = 420 + rand() * 880; cloud(Math.sin(a) * r, -75 + rand() * 45, Math.cos(a) * r, 170 + rand() * 220, 0.11 + rand() * 0.1, rand() * 0.35); }
+for (let i = 0; i < 34 * (isMobile ? 0.6 : 1); i++) { const a = rand() * TAU, r = 1650 + rand() * 2000; cloud(Math.sin(a) * r, -85 + rand() * 140, Math.cos(a) * r, 320 + rand() * 460, 0.11 + rand() * 0.12, rand() * 0.3); }
 
 /* ---------------- 法阵 / 英灵 / 凡人 ---------------- */
 const rune = new THREE.Mesh(new THREE.CircleGeometry(190, 96), new THREE.ShaderMaterial({
@@ -584,7 +537,7 @@ const people = new THREE.Mesh(pGeo, new THREE.ShaderMaterial({
   vertexShader: `attribute vec4 aP; varying vec2 vUv; void main(){ vUv=uv; vec4 mv=viewMatrix*vec4(aP.xyz,1.0); mv.xy+=vec2((uv.x-0.5)*aP.w*1.2,uv.y*aP.w*2.2); gl_Position=projectionMatrix*mv; }`,
   fragmentShader: `varying vec2 vUv; ${figFrag} void main(){ float d=fig(vUv); if(d>0.0) discard; gl_FragColor=vec4(0.05,0.045,0.05,1.0); }`,
 }));
-people.frustumCulled = false; scene.add(people);
+people.frustumCulled = false; people.visible = false;
 
 /* ---------------- 粒子 ---------------- */
 function pointsGeo(n, fill) { const g = new THREE.BufferGeometry(); const p = new Float32Array(n * 3), r = new Float32Array(n * 4); for (let i = 0; i < n; i++) fill(p, r, i); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aR', new THREE.BufferAttribute(r, 4)); return g; }
@@ -599,7 +552,7 @@ const dust = new THREE.Points(pointsGeo(Math.round(2200 * Q), (p, r, i) => { con
       gl_PointSize=uPR*(0.8+aR.w*2.4)*(1.0+uGlow*0.6)*260.0/-mv.z;
       vA=max(0.0,0.4+0.6*sin(uTime*2.0+aR.x*40.0))*(0.35+uGlow*0.9);
       vC=aR.z>0.6?vec3(0.45,1.0,0.65):vec3(1.0,0.82,0.45); }`,
-  fragmentShader: `uniform float uA; varying float vA; varying vec3 vC; void main(){ float d=length(gl_PointCoord-0.5); float a=smoothstep(0.5,0.0,d); gl_FragColor=vec4(vC*a*a*vA*uA*2.0,1.0); }`,
+  fragmentShader: `uniform float uA; varying float vA; varying vec3 vC; void main(){ float d=length(gl_PointCoord-0.5); float a=smoothstep(0.5,0.0,d); gl_FragColor=vec4(vC*a*a*vA*uA*1.15,1.0); }`,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
 }));
 dust.frustumCulled = false; scene.add(dust);
@@ -681,18 +634,18 @@ let flash = 0; const pulses = [-1, -1, -1, -1]; const pulse = i => { pulses[i] =
 const EVENTS = [
   [0.0,   () => { sfx('rumble'); sfx('crack'); playVoice('v1'); }],            // 魂兮归来……返故庭……
   [1.2,   () => sfx('crack', 0.9)],
-  [2.4,   () => { sfx('boom'); flash = Math.max(flash, 0.5); spawnAirRing(1, 260, 2.4, 0.7); spawnAirRing(32, 165, 2.0, 0.65); }],
+  [2.4,   () => { sfx('boom'); flash = Math.max(flash, 0.22); spawnAirRing(1, 260, 2.4, 0.45); spawnAirRing(32, 165, 2.0, 0.42); }],
   [4.5,   () => { sfx('chime'); playVoice('v2'); }],                           // 魂兮归来……与吾征戍……
   [5.8,   () => sfx('whoosh')],
-  [6.6,   () => { sfx('boom', 0.55); pulse(0); spawnAirRing(1, 520, 3.2, 1.2); spawnAirRing(115, 520, 2.6); spawnShell(600, 2.8); }],
-  [7.4,   () => { sfx('boom', 0.38); pulse(1); spawnAirRing(1, 560, 3.2, 1.0); spawnAirRing(148, 600, 2.8, 0.8); }],
-  [8.2,   () => { sfx('boom', 0.32); pulse(2); spawnAirRing(1, 600, 3.2, 0.85); spawnAirRing(72, 480, 2.6, 0.7); spawnShell(700, 3.0, 0.68); }],
+  [6.6,   () => { sfx('boom', 0.55); pulse(0); spawnAirRing(1, 520, 3.2, 0.72); spawnAirRing(115, 520, 2.6, 0.62); spawnShell(600, 2.8, 0.7); }],
+  [7.4,   () => { sfx('boom', 0.38); pulse(1); spawnAirRing(1, 560, 3.2, 0.62); spawnAirRing(148, 600, 2.8, 0.52); }],
+  [8.2,   () => { sfx('boom', 0.32); pulse(2); spawnAirRing(1, 600, 3.2, 0.55); spawnAirRing(72, 480, 2.6, 0.48); spawnShell(700, 3.0, 0.52); }],
   [9.2,   () => { sfx('whoosh', 0.8); playVoice('v3'); }],                     // 神剑既出，荡尽妖氛！
   [10.15, () => sfx('slash')],
-  [10.35, () => { spawnCrescent(); sfx('shimmer'); flash = Math.max(flash, 0.25); }],
+  [10.35, () => { spawnCrescent(); sfx('shimmer'); flash = Math.max(flash, 0.14); }],
   [11.2,  () => sfx('shimmer', 0.8)],
   [15.4,  () => { sfx('whoosh', 1.2); playVoice('v4'); }],                     // 万剑归宗，护佑一方！
-  [17.9,  () => { sfx('boom', 0.95); sfx('chime'); pulse(3); flash = 1.1; spawnAirRing(1, 700, 3.4, 1.6); spawnAirRing(172, 700, 2.8, 0.95); spawnShell(780, 3.0, 0.55); }],
+  [17.9,  () => { sfx('boom', 0.95); sfx('chime'); pulse(3); flash = 0.32; spawnAirRing(1, 700, 3.4, 0.62); spawnAirRing(172, 700, 2.8, 0.48); spawnShell(780, 3.0, 0.38); }],
   [21.2,  () => { sfx('rumble', 0.8); playVoice('v5'); }],                     // 神躯化石……永镇山河……
   [26.2,  () => sfx('chime', 0.5)],
 ];
@@ -714,22 +667,21 @@ function updateSequence(dt) {
   S.uReveal.value = reveal; S.uCrack.value = crack; S.uGlow.value = glow; S.uWind.value = wind;
   G.update(t, simT, glow);
   orb.position.copy(G.orbWorld); divine.position.copy(G.orbWorld);
-  orb.material.uniforms.uI.value = 0.06 + glow * 0.6;
+  orb.material.uniforms.uI.value = 0.04 + glow * 0.34;
   uPillar.value = on ? ss(5.8, 6.8, t) * (1 - ss(18.5, 20.5, t)) : 0;
   uTrail.value = on ? ss(8.5, 9.0, t) * (1 - ss(19.5, 20.5, t)) : 0;
   if (on) { updateTrail(); updateSwords(t); } else if (swordsMesh.visible) updateSwords(-1);
   haloU.uSpin.value += dt * 0.015;
-  haloU.uScale.value = 0.4 + 0.6 * haloV; haloU.uAlpha.value = 0.28 + 0.72 * haloV;
+  haloU.uScale.value = 0.42 + 0.58 * haloV; haloU.uAlpha.value = 0.26 + 0.74 * haloV;
   haloU.uShake.value = on ? ss(10, 11, t) * (1 - ss(19, 21, t)) : 0;
   cam.shake = shake * 2.2;
   for (let i = 0; i < 4; i++) if (pulses[i] > 0) { pulses[i] += dt * 0.55; if (pulses[i] > 2) pulses[i] = -1; }
   haloU.uPulse.value.set(...pulses);
-  flash = Math.max(0, flash - dt * 2.0); S.uFlash.value = flash;
-  divine.intensity = glow * 900 + flash * 1500;
-  groundMat.emissiveIntensity = 0.25 + glow * 0.35 + flash * 0.5;
-  sun.intensity = 2.2 + flash * 2;
-  bloom.strength = 0.35 + glow * 0.18 + flash * 0.5;
-  dustU.uA.value = 0.45 + glow * 0.3;
+  flash = Math.max(0, flash - dt * 2.2); S.uFlash.value = flash;
+  divine.intensity = glow * 420 + flash * 550;
+  sun.intensity = 2.0 + flash * 0.8;
+  bloom.strength = 0.14 + glow * 0.09 + flash * 0.18;
+  dustU.uA.value = 0.38 + glow * 0.22;
   updateFx();
   if (audio.wind) { audio.wind.gain.value = 0.04 + wind * 0.05; audio.windF.frequency.value = 380 + wind * 300; }
   if (on) { seqT += dt; if (seqT > SEQ_LEN) { seqT = -1; shardU.uFly.value = 0; shardU.uVis.value = 0; } }
@@ -785,7 +737,6 @@ function step(dt) {
   S.uHover.value += (hoverTarget - S.uHover.value) * Math.min(1, dt * 6);
   updateSequence(dt);
   updateShards();
-  for (const g of islands) { const u = g.userData; g.position.y = u.y0 + Math.sin(simT * u.sp + u.ph) * 8; g.rotation.y += dt * 0.01; }
   for (const c of clouds) { const u = c.userData; c.position.x = u.x0 + Math.sin(simT * u.sp + u.ph) * 15; }
   applyCamera(dt, simT);
   composer.render();
