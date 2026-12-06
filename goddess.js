@@ -471,66 +471,73 @@ export function buildGoddess({ uniforms, scale = 1.42 }) {
   const orb = new THREE.Group(); orb.position.set(0, -3.6, 5.2); armL.wrist.add(orb);
   mk(new THREE.SphereGeometry(2.6, 32, 24), M.jade, orb, [0, 0, 0], [0, 0, 0], [1, 1, 1], false);
 
-  // ---- 碧玉龙纹法杖（金龙衔绿玉宝珠）
-  const staff = new THREE.Group(); staff.position.set(0, -1.8, 1.2); armR.wrist.add(staff);
-  const L = 120;
-  mk(new THREE.CylinderGeometry(0.95, 0.75, L, 18), M.jade, staff, [0, -L * 0.5 + 18, 0]);
-  for (const y of [14, 4, -6, -40, -80]) mk(new THREE.TorusGeometry(1.15, 0.28, 8, 24), M.gold, staff, [0, y, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
-  const coil = []; for (let i = 0; i <= 24; i++) { const t = i / 24, a = t * TAU * 1.6; coil.push([Math.cos(a) * (1.5 + t * 0.8), 14 + t * 10, Math.sin(a) * (1.5 + t * 0.8)]); }
-  mk(tubeCurve(coil, 0.75, 0.45, 80, 8), M.gold, staff, [0, 0, 0], [0, 0, 0], [1, 1, 1], false);
-  mk(tubeCurve([[0.6, 24, 1.8], [0, 27.5, 3.5], [0, 29.5, 5.2]], 1.1, 0.5, 16, 8), M.gold, staff, [0, 0, 0], [0, 0, 0], [1, 1, 1], false);  // 龙首
-  for (const s of [-1, 1]) mk(tubeCurve([[s * 0.5, 29, 3.6], [s * 1.6, 31.5, 2.6], [s * 2.2, 33.5, 1.0]], 0.28, 0.05, 10, 5), M.gold, staff, [0, 0, 0], [0, 0, 0], [1, 1, 1], false);
-  const pearl = new THREE.Group(); pearl.position.set(0, 27.5, 6.8); staff.add(pearl);
-  mk(new THREE.SphereGeometry(2.0, 24, 18), M.jade, pearl, [0, 0, 0], [0, 0, 0], [1, 1, 1], false);
-  mk(ribbonGeo([[0, 13, 0], [1.5, 6, -1.5], [3.5, -4, -4], [6, -14, -6]], 1.6, 40, t => 0.2 + t, t => 0.4 + Math.sin(t * 2.6) * 0.7), M.jsway, staff, [0, 0, 0], [0, 0, 0], [1, 1, 1], false);
+  // ---- 翠玉鎏金神剑 + 碧玉长穗（第一版持剑）
+  const sword = new THREE.Group(); sword.position.set(0, -1.6, 1.15); sword.rotation.x = Math.PI / 2; armR.wrist.add(sword);
+  mk(new THREE.CylinderGeometry(0.95, 1.02, 16, 16), M.jade, sword, [0, 0, 0]);
+  for (const y of [-6, -2, 2, 6]) mk(new THREE.TorusGeometry(1.06, 0.22, 8, 24), M.gold, sword, [0, y, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+  mk(new THREE.SphereGeometry(1.85, 20, 14), M.gold, sword, [0, -9.2, 0], [0, 0, 0], [1.1, 1.25, 0.85]);
+  mk(new THREE.SphereGeometry(1.35, 18, 14), M.jade, sword, [0, -11.2, 0], [0, 0, 0], [0.95, 1.35, 0.75]);
+  mk(ribbonGeo([[0, -12.5, 0], [1.8, -19, -2.5], [4.5, -27, -6.0], [8.2, -36, -8.5]], 3.2, 42, t => 0.15 + t * 0.95, t => 0.35 + Math.sin(t * 2.5) * 0.85), M.jsway, sword, [0, 0, 0], [0, 0, 0], [1, 1, 1], false);
+  mk(new THREE.BoxGeometry(7.2, 2.2, 2.8), M.gold, sword, [0, 8.8, 0]);
+  for (const s of [-1, 1]) {
+    mk(tubeCurve([[s * 2.5, 8.6, 0], [s * 6.8, 10.2, 0], [s * 10.6, 13.4, 0]], 1.15, 0.18, 18, 8), M.gold, sword, [0, 0, 0], [0, 0, 0], [1, 1, 0.62]);
+    mk(tubeCurve([[s * 2.2, 8.2, 0], [s * 5.4, 7.2, 0], [s * 7.5, 5.2, 0]], 0.72, 0.14, 14, 8), M.gold, sword, [0, 0, 0], [0, 0, 0], [1, 1, 0.55]);
+  }
+  mk(new THREE.SphereGeometry(1.55, 18, 14), M.jade, sword, [0, 9.0, 1.35], [0, 0, 0], [0.9, 1.35, 0.55]);
+  mk(new THREE.SphereGeometry(1.55, 18, 14), M.jade, sword, [0, 9.0, -1.35], [0, 0, 0], [0.9, 1.35, 0.55]);
+  mk(lathe([[2.65, 10.2], [2.42, 38], [2.05, 68], [1.45, 84], [0.01, 95]], 4), M.jade, sword, [0, 0, 0], [0, Math.PI / 4, 0], [1, 1, 0.22]);
+  mk(lathe([[0.75, 10.5], [0.55, 72], [0.01, 92]], 4), M.gold, sword, [0, 0, 0], [0, Math.PI / 4, 0], [1, 1, 0.28], false);
+  const bladeBase = new THREE.Object3D(); bladeBase.position.set(0, 11, 0); sword.add(bladeBase);
+  const bladeTip = new THREE.Object3D(); bladeTip.position.set(0, 95, 0); sword.add(bladeTip);
 
   // ---- 背后飘带
   mk(ribbonGeo([[-11, 120, -4], [-26, 136, -13], [-30, 158, -19], [0, 172, -22], [30, 158, -19], [26, 136, -13], [11, 120, -4]], 3.2, 160, t => Math.sin(t * Math.PI) * 0.45), M.sway, up, [0, 0, 0], [0, 0, 0], [1, 1, 1], false);
 
-  /* ---------------- 姿态关键帧 ---------------- */
-  const POSE = {
-    rest:   { by: 0, ry: 0, wx: 0.02, hx: 0.16, hy: 0, eye: 0, lsx: -0.32, lsy: 0.15, lsz: 0.12, lex: -1.45, ley: -0.75, lwx: 0.15, rsx: -0.12, rsy: 0, rsz: -0.22, rex: -0.45, rey: 0.15, rwx: 0.2, stx: 0.32 },
-    wake:   { by: 7, ry: 0, wx: -0.04, hx: -0.04, hy: 0, eye: 1, lsx: -0.55, lsy: 0.2, lsz: 0.18, lex: -1.55, ley: -0.55, lwx: 0.2, rsx: -0.18, rsy: 0, rsz: -0.3, rex: -0.5, rey: 0.1, rwx: 0.2, stx: 0.42 },
-    point:  { by: 9, ry: 0.25, wx: -0.02, hx: 0.02, hy: -0.2, eye: 1, lsx: -0.75, lsy: 0.3, lsz: 0.35, lex: -1.35, ley: -0.35, lwx: 0.2, rsx: -1.45, rsy: 0.35, rsz: -0.25, rex: -0.15, rey: 0, rwx: 0.1, stx: 2.9 },
-    summon: { by: 14, ry: 0, wx: -0.1, hx: -0.32, hy: 0, eye: 1, lsx: -1.95, lsy: 0.2, lsz: 0.75, lex: -0.5, ley: 0, lwx: -0.5, rsx: -2.0, rsy: -0.2, rsz: -0.7, rex: -0.4, rey: 0, rwx: 0.1, stx: 0.3 },
+  /* ---------------- 第一版持剑动作：举剑 → 挥斩 → 剑指 → 万剑归宗 ---------------- */
+  const POSES = {
+    rest:   { sx: -0.28, sy: -0.24, sz: -0.32, ex: -1.16, wx: 0.18 },
+    raise:  { sx: -2.72, sy: 0.22,  sz: -0.28, ex: -0.28, wx: 1.08 },
+    slash:  { sx: -0.72, sy: 0.98,  sz: 0.24,  ex: -0.22, wx: 1.48 },
+    point:  { sx: -2.28, sy: -0.08, sz: -0.18, ex: -0.10, wx: 1.54 },
+    gather: { sx: -2.96, sy: 0.0,   sz: -0.06, ex: 0.0,   wx: 1.56 },
   };
-  const KEYS = [[0, 'rest'], [6.2, 'rest'], [8.6, 'wake'], [9.8, 'wake'], [11.0, 'point'], [15.0, 'point'], [16.4, 'summon'], [20.4, 'summon'], [22.6, 'wake'], [24.0, 'rest']];
-  const cur = { ...POSE.rest };
+  const POSE_KEYS = [[0, 'rest'], [8.8, 'rest'], [10.0, 'raise'], [10.5, 'slash'], [10.9, 'slash'], [12.0, 'point'], [15.0, 'point'], [15.9, 'gather'], [18.4, 'gather'], [20.4, 'rest']];
+  const cur = { ...POSES.rest };
   function poseAt(t) {
-    if (t < 0) return POSE.rest;
-    for (let i = 0; i < KEYS.length - 1; i++) {
-      const [t0, a] = KEYS[i], [t1, b] = KEYS[i + 1];
-      if (t >= t0 && t < t1) { const u = easeIO((t - t0) / (t1 - t0)); for (const k in cur) cur[k] = lerp(POSE[a][k], POSE[b][k], u); return cur; }
+    if (t < 0) return POSES.rest;
+    for (let i = 0; i < POSE_KEYS.length - 1; i++) {
+      const [t0, a] = POSE_KEYS[i], [t1, b] = POSE_KEYS[i + 1];
+      if (t >= t0 && t < t1) { let u = (t - t0) / (t1 - t0); u = (a === 'raise' && b === 'slash') ? u * u * (3 - 2 * u) : easeIO(u); for (const k in cur) cur[k] = lerp(POSES[a][k], POSES[b][k], u); return cur; }
     }
-    return POSE.rest;
+    return POSES.rest;
   }
 
-  const orbWorld = new V3(), pearlWorld = new V3(), headWorld = new V3();
+  const orbWorld = new V3(), headWorld = new V3(), bladeBaseW = new V3(), bladeTipW = new V3();
   function update(seqT, time, awake) {
+    const on = seqT >= 0;
     const p = poseAt(seqT);
     const breath = Math.sin(time * 0.9) * awake;
-    body.position.y = p.by + breath * 1.2;
-    // 转身：召唤阶段完整环身一周
-    let turn = p.ry;
-    if (seqT > 16.2 && seqT < 20.8) turn += easeIO(lin(16.2, 20.8, seqT)) * TAU;
-    body.rotation.y = turn;
-    waist.rotation.x = p.wx + breath * 0.012;
+    const lift = on ? ss(4.5, 7.5, seqT) * (1 - ss(20.5, 24.5, seqT)) : 0;
+    body.position.y = lift * 7 + breath * 1.2;
+    body.rotation.y = 0;
+    waist.rotation.x = 0.02 - 0.05 * lift + breath * 0.012;
     waist.rotation.z = Math.sin(time * 0.6) * 0.015 * awake;
-    neck.rotation.x = p.hx * 0.4; head.rotation.x = p.hx * 0.6;
-    head.rotation.y = p.hy + Math.sin(time * 0.35) * 0.05 * awake;
-    U.uEye.value = p.eye;
-    // 法杖画圆
-    let rsx = p.rsx, rsz = p.rsz;
-    if (seqT > 11.6 && seqT < 14.8) { const w = lin(11.6, 14.8, seqT) * TAU * 1.5, k = ss(11.6, 12.2, seqT) * (1 - ss(14.2, 14.8, seqT)); rsx += Math.sin(w) * 0.35 * k; rsz += (Math.cos(w) - 1) * 0.3 * k; }
-    armL.shoulder.rotation.set(p.lsx + breath * 0.02, p.lsy, p.lsz);
-    armL.elbow.rotation.set(p.lex, p.ley, 0); armL.wrist.rotation.x = p.lwx;
-    armR.shoulder.rotation.set(rsx, p.rsy, rsz);
-    armR.elbow.rotation.set(p.rex, p.rey, 0); armR.wrist.rotation.x = p.rwx;
-    staff.rotation.x = p.stx;
+    const look = on ? ss(10.9, 12.0, seqT) * (1 - ss(18.4, 20.2, seqT)) : 0;
+    const hx = 0.16 - 0.2 * lift - 0.22 * look;
+    neck.rotation.x = hx * 0.4; head.rotation.x = hx * 0.6;
+    head.rotation.y = Math.sin(time * 0.35) * 0.05 * awake;
+    U.uEye.value = on ? ss(5.0, 6.6, seqT) * (1 - ss(22.0, 23.6, seqT)) : 0;
+    // 左手托珠（随苏醒微抬）
+    armL.shoulder.rotation.set(-0.32 - 0.22 * lift + breath * 0.02, 0.15 + 0.05 * lift, 0.12 + 0.06 * lift);
+    armL.elbow.rotation.set(-1.45 - 0.1 * lift, -0.75 + 0.2 * lift, 0); armL.wrist.rotation.x = 0.15 + 0.05 * lift;
+    // 右手持剑
+    armR.shoulder.rotation.set(p.sx, p.sy, p.sz);
+    armR.elbow.rotation.set(p.ex, 0, 0); armR.wrist.rotation.x = p.wx;
     orb.position.y = -3.6 + Math.sin(time * 1.6) * 0.5 * awake;
     root.updateMatrixWorld(true);
     uInvRoot.value.copy(root.matrixWorld).invert();
-    orb.getWorldPosition(orbWorld); pearl.getWorldPosition(pearlWorld); head.getWorldPosition(headWorld);
+    orb.getWorldPosition(orbWorld); head.getWorldPosition(headWorld);
+    bladeBase.getWorldPosition(bladeBaseW); bladeTip.getWorldPosition(bladeTipW);
   }
 
   // 碎石采样点（静止石像姿态下）
@@ -562,5 +569,5 @@ export function buildGoddess({ uniforms, scale = 1.42 }) {
     return out;
   }
 
-  return { root, meshes, update, sampleShards, orbWorld, pearlWorld, headWorld, uniforms: U };
+  return { root, meshes, update, sampleShards, orbWorld, headWorld, bladeBaseW, bladeTipW, uniforms: U };
 }
